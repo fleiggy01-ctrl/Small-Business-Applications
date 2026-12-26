@@ -337,7 +337,7 @@ async function makeBackup(){
   return JSON.stringify({app:'tidymybiz',version:1,created:new Date().toISOString(),data:S,photos});
 }
 function checkBackup(b){
-  if(!b||(b.app!=='tidymybiz'&&(b.app!=='tidymybiz'&&b.app!=='easybiz'))||!b.data||typeof b.data!=='object')return'That is not a TidyMyBiz backup file.';
+  if(!b||(b.app!=='tidymybiz'&&b.app!=='easybiz')||!b.data||typeof b.data!=='object')return'That is not a TidyMyBiz backup file.';
   if((b.version||1)>1)return'This backup was made by a newer version of the app. Please update the app first.';
   if(!b.data.profile||(b.data.invoices&&!Array.isArray(b.data.invoices)))return'This backup looks damaged, so it was not used.';
   return'';
