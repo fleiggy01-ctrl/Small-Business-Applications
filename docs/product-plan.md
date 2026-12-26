@@ -30,6 +30,9 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 3. Accounts, sync, reminders, payments (Pro).
 4. Rostering pack. Show hours and estimated cost only. Do not calculate pay (awards, overtime, super and STP are legally risky). The name is deliberately not tied to one industry.
 
+## Wages in My money
+A week's confirmed hours can be recorded in My money as a Wages expense, so "You made" reflects staff costs. The owner enters the amount actually paid (the app only suggests the hours-times-rate estimate) and super and on-costs stay in the payroll system. Recording a week twice updates the same entry.
+
 ## Licences and certificates
 One tracker for the business (insurance, trade licence, vehicle registration, food business registration) and for each person (food safety, first aid, RSA, working with children check, white card). Useful to sole traders as well as teams, so it sits outside the Rostering pack. A reasonable free-tier limit is a handful of items, with more items, photos and push reminders in Pro. The app records dates the owner types in and does not assert renewal periods.
 
