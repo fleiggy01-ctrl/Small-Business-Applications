@@ -1,0 +1,27 @@
+{
+  "name": "tidymybiz-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Capacitor wrapper that packages the TidyMyBiz prototype for the Apple App Store and Google Play",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "assets": "capacitor-assets generate --iconBackgroundColor \"#0f6b5c\" --splashBackgroundColor \"#0f6b5c\"",
+    "sync": "npm run build:web && cap sync && node scripts/patch-native.mjs",
+    "android": "npm run sync && cap open android",
+    "ios": "npm run sync && cap open ios",
+    "doctor": "cap doctor"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1"
+  }
+}
