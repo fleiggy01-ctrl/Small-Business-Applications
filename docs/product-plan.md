@@ -30,6 +30,13 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 3. Accounts, sync, reminders, payments (Pro).
 4. Rostering pack. Show hours and estimated cost only. Do not calculate pay (awards, overtime, super and STP are legally risky). The name is deliberately not tied to one industry.
 
+## Saving and protecting data
+Records live on the device. For the prototype the safety net is a backup file (with photos), a restore that previews before replacing, an 8-second Undo on every change, and a weekly reminder to back up. For the Apple App Store and Google Play version:
+- Saving a file from a webview needs native plugins (for example Capacitor Filesystem and Share), because the browser download trick used in the prototype is not reliable inside iOS and Android webviews.
+- Ask the system to keep the app's storage (done in the prototype with navigator.storage.persist) and move records to a native database (SQLite) before release, since browser-style storage can be cleared when the phone is short of space.
+- Plan optional accounts with encrypted cloud backup and sync across devices as a Pro feature. If accounts are offered, the stores require an in-app way to delete the account and its data, a privacy policy, and accurate data-collection disclosures (Apple's privacy labels, Google Play's Data safety form). Check each store's current rules before submitting.
+- Paid features sold inside the app go through Apple's and Google's in-app purchase systems, which take a share of each sale. Check current rates and rules.
+
 ## Wages in My money
 A week's confirmed hours can be recorded in My money as a Wages expense, so "You made" reflects staff costs, with super as its own line (suggested at 12%, the current super guarantee rate, and editable). The owner enters the amounts actually paid; the app only suggests the hours-times-rate estimate and 12% of wages, and does not pay or calculate super per person. Recording a week twice updates the same entries.
 

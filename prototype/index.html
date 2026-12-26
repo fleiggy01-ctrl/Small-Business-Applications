@@ -32,7 +32,7 @@ p{margin:0 0 12px}
 .btn:focus-visible,input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
 .stack>*+*{margin-top:12px}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
-.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
+.pill{white-space:nowrap;display:inline-block;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
 .pill.over{background:var(--red2);color:var(--red)}.pill.open{background:var(--amb2);color:var(--amb)}.pill.paid{background:var(--g2);color:var(--g)}
 .item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;min-height:64px}
 label{display:block;font-weight:700;margin:16px 0 6px}
@@ -56,6 +56,9 @@ textarea{min-height:88px;resize:vertical}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d2a27;color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;z-index:20;display:none;max-width:90%}
 .choices.four{grid-template-columns:repeat(4,1fr)}.choices.four .choice{font-size:14px;padding:12px 2px}
 .thumb{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--line);display:block;margin:8px 0 12px}
+.tbtn{background:transparent;border:2px solid #fff;color:#fff;border-radius:8px;font:inherit;font-weight:700;padding:6px 14px;margin-left:10px;min-height:40px;cursor:pointer}
+.btn.small{min-width:48px}
+@media(max-width:340px){.row.two{flex-direction:column;align-items:stretch!important}.row.two>div{flex:none!important}}
 .banner{background:var(--amb2);color:var(--amb);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 </style>
 </head>
@@ -95,14 +98,20 @@ function status(inv){
 }
 
 /* ---------- Icons (inline SVG so they render on every device) ---------- */
-const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cash:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',dots:'M5 12h.01M12 12h.01M19 12h.01',plus:'M12 5v14M5 12h14',chat:'M4 5h16v11H9l-5 4z',mail:'M3 6h18v12H3zM3 7l9 7 9-7',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',team:'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 7M18.5 14.3c2 .8 3 2.8 3 5.7',cam:'M3 8h4l1.5-2.5h7L17 8h4v11H3zM12 10.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7',clip:'M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.5 3.5 0 015 5L10 17.5a2 2 0 01-3-3l7.5-7.5'};
+const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cash:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',dots:'M5 12h.01M12 12h.01M19 12h.01',plus:'M12 5v14M5 12h14',chat:'M4 5h16v11H9l-5 4z',mail:'M3 6h18v12H3zM3 7l9 7 9-7',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',gear:'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',team:'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 7M18.5 14.3c2 .8 3 2.8 3 5.7',cam:'M3 8h4l1.5-2.5h7L17 8h4v11H3zM12 10.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7',clip:'M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.5 3.5 0 015 5L10 17.5a2 2 0 01-3-3l7.5-7.5'};
 const ic=(n,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;flex:none"><path d="${P[n]}"/></svg>`;
 
 /* ---------- State ---------- */
 let S=JSON.parse(localStorage.getItem(KEY)||'null');
-if(S){S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];S.items=S.items||[];S.supps=S.supps||[];S.moves=S.moves||[];
+function normalize(){
+  if(!S)return;
+  S.customers=S.customers||[];S.invoices=S.invoices||[];S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];S.items=S.items||[];S.supps=S.supps||[];S.moves=S.moves||[];
+  S.profile=S.profile||{type:'solo',name:'My business',abn:'',pay:'',gst:false};S.nextNo=S.nextNo||(S.invoices.reduce((n,i)=>Math.max(n,i.no),1000)+1);
   S.staff.forEach(q=>{if(!q.emp){const tr=(q.open||0)>0||(q.accr||0)>0;q.emp=tr?'full':'casual';q.hrs=tr?38:0;q.start=q.asOf||today();q.adjA=q.open||0;q.adjP=0;delete q.open;delete q.accr;delete q.asOf}});
-  S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});}
+  S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});
+  S.invoices.forEach(i=>{if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst}});
+}
+normalize();
 let R={view:S?'today':'welcome'};   // current screen
 let D=null;                          // invoice draft
 let F={name:'',abn:'',pay:'',gst:true,type:'solo'}; // setup form
@@ -117,6 +126,10 @@ let WG=null;                         // wages-to-expense draft
 let IT=null;                         // stock item draft
 let MV=null;                         // stock movement draft
 let SP=null;                         // supplier draft
+let BZ=null;                         // business details draft
+let IE=null;                         // invoice edit draft
+let CU=null;                         // customer edit draft
+let BKERR='';                        // backup restore error
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const cust=id=>S.customers.find(c=>c.id===id);
 
@@ -127,7 +140,8 @@ const DB={
   put(id,v){return this.tx('readwrite',o=>o.put(v,id))},
   get(id){return this.tx('readonly',o=>o.get(id))},
   del(id){return this.tx('readwrite',o=>o.delete(id))},
-  clear(){return this.tx('readwrite',o=>o.clear())}
+  clear(){return this.tx('readwrite',o=>o.clear())},
+  keys(){return this.tx('readonly',o=>o.getAllKeys())}
 };
 async function shrink(file){
   let bmp;
@@ -164,7 +178,7 @@ function shiftPreview(){
   if(c.paid<=0)return'<span style="color:var(--red)">The break is as long as the shift or longer.</span>';
   const p=SH.staff&&person(SH.staff);
   let t='<b>'+hrs(c.paid)+'</b> paid'+(p?' · estimated '+money(Math.round(c.paid*p.rate/60)):'')+(c.overnight?' · finishes the next day':'');
-  if(SH.date&&p&&overlaps({...SH,id:'new'}))t+='<br><span style="color:var(--red)">This overlaps another shift for '+esc(p.name)+'.</span>';
+  if(SH.date&&p&&overlaps({...SH,id:SH.id||'new'}))t+='<br><span style="color:var(--red)">'+esc(p.name)+' is already working at that time.</span>';
   return t;
 }
 
@@ -178,9 +192,9 @@ const EMP={full:'Full time',part:'Part time',casual:'Casual'};
 const leaveTracked=q=>!!q&&q.emp!=='casual'&&(q.hrs||0)>0;
 const dayHours=q=>Math.round(((q&&q.hrs)||REGION.leave.fullTimeHours)/REGION.leave.weekdays*100)/100;
 function autoHours(){const n=weekdaysBetween(LV.from,LV.to)||1;return String(Math.round(n*dayHours(LV.staff&&person(LV.staff))*100)/100)}
-function leaveBal(q){
+function leaveBal(q,exclude){
   const t=today(),start=q.start||t,weeks=Math.max(0,dn(t)-dn(start))/7,L=REGION.leave,hrs=q.hrs||0;
-  const mk=(type,perWeek,adj)=>{const en=S.leave.filter(l=>l.staff===q.id&&l.type===type&&l.from>=start);
+  const mk=(type,perWeek,adj)=>{const en=S.leave.filter(l=>l.staff===q.id&&l.id!==exclude&&l.type===type&&l.from>=start);
     const taken=en.filter(l=>l.from<=t).reduce((n,l)=>n+l.hours,0),planned=en.filter(l=>l.from>t).reduce((n,l)=>n+l.hours,0);
     const now=adj+weeks*perWeek-taken;return{now,after:now-planned,taken,planned,perWeek}};
   return{ann:mk('Annual leave',hrs*(q.annualWeeks||L.annualWeeks)/52,q.adjA||0),per:mk(PERSONAL,hrs*L.personalWeeks/52,q.adjP||0)};
@@ -214,7 +228,7 @@ function leavePreview(){
   let t=n+(n===1?' weekday':' weekdays')+' · <b>'+hh(h)+'</b>';
   if(q){
     if(q.emp==='casual'&&LV.type!=='Other leave')t+='<br><span class="mute">Casual staff do not build up paid '+(LV.type==='Annual leave'?'annual':'sick or carer\'s')+' leave, so no balance changes. It is recorded so the roster stays right.</span>';
-    else if(leaveTracked(q)&&LV.type!=='Other leave'){const b=leaveBal(q),k=LV.type==='Annual leave'?b.ann:b.per,nm=LV.type==='Annual leave'?'annual leave':'sick or carer\'s leave';
+    else if(leaveTracked(q)&&LV.type!=='Other leave'){const b=leaveBal(q,LV.id),k=LV.type==='Annual leave'?b.ann:b.per,nm=LV.type==='Annual leave'?'annual leave':'sick or carer\'s leave';
       if(LV.from<(q.start||''))t+='<br><span class="mute">This is before their start date, so it will not change their balance.</span>';
       else{const after=k.after-h;t+='<br>'+nm.charAt(0).toUpperCase()+nm.slice(1)+' balance afterwards: <b'+(after<0?' style="color:var(--red)"':'')+'>'+hh(after)+'</b>'+(after<0?' (more than they have built up)':'')}}
     const c=S.shifts.filter(x=>x.staff===q.id&&x.date>=LV.from&&x.date<=LV.to).length;
@@ -268,7 +282,35 @@ function addDemoStock(kind){
     S.items=[mk('i1','Milk 2L','each',8,10,24,'u1',320),mk('i2','Coffee beans 1kg','kg',3,4,10,'u2',2800,addDays(t,-2)),mk('i3','Takeaway cups (sleeve of 50)','sleeve',0,3,12,'u3',950),mk('i4','Sugar sachets (box)','box',12,5,10,'u3',600),mk('i5','Napkins (pack)','pack',6,4,10,'u3',450)];
   }
   S.moves=[{id:'m1',item:'i1',type:'out',qty:4,delta:-4,date:addDays(t,-1)},{id:'m2',item:'i1',type:'in',qty:24,delta:24,date:addDays(t,-4)},{id:'m3',item:'i3',type:'out',qty:2,delta:-2,date:addDays(t,-2)}];
+  normalize();
 }
+
+/* ---------- ABN check (the official checksum, used only to catch typos) ---------- */
+const abnDigits=v=>String(v||'').replace(/\D/g,'');
+function abnValid(v){const d=abnDigits(v);if(d.length!==11)return false;const w=[10,1,3,5,7,9,11,13,15,17,19],n=d.split('').map(Number);n[0]-=1;return n.reduce((a,x,i)=>a+x*w[i],0)%89===0}
+const abnFmt=v=>{const d=abnDigits(v);return d.length===11?d.replace(/(\d{2})(\d{3})(\d{3})(\d{3})/,'$1 $2 $3 $4'):String(v||'').trim()};
+function abnCheck(o){
+  if(!String(o.abn||'').trim())return'';
+  if(abnDigits(o.abn).length!==11)return'An '+REGION.idLabel+' has 11 digits. Leave it blank if you do not have it handy.';
+  if(!abnValid(o.abn)&&!o.abnOk){o.abnOk=true;return'That '+REGION.idLabel+' does not look right. Please check the digits against your registration. Tap Save again to keep it as it is.'}
+  return'';
+}
+
+/* ---------- Backup and restore ---------- */
+const agoText=d=>{const n=daysBetween(d,today());return n<=0?'today':n===1?'yesterday':n+' days ago'};
+const backupLine=()=>S.lastBackup?'Last backup: '+fmtDate(S.lastBackup)+' ('+agoText(S.lastBackup)+')':'You have not saved a backup yet';
+async function makeBackup(){
+  const photos={},keys=window.indexedDB?await DB.keys().catch(()=>[]):[],used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);
+  for(const k of keys){if(used.has(k)){try{photos[k]=await DB.get(k)}catch(e){}}}
+  return JSON.stringify({app:'easybiz',version:1,created:new Date().toISOString(),data:S,photos});
+}
+function checkBackup(b){
+  if(!b||b.app!=='easybiz'||!b.data||typeof b.data!=='object')return'That is not an EasyBiz backup file.';
+  if((b.version||1)>1)return'This backup was made by a newer version of the app. Please update the app first.';
+  if(!b.data.profile||(b.data.invoices&&!Array.isArray(b.data.invoices)))return'This backup looks damaged, so it was not used.';
+  return'';
+}
+const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||'Unnamed business',created:b.created?String(b.created).slice(0,10):'',inv:(d.invoices||[]).length,exp:(d.expenses||[]).length,staff:(d.staff||[]).length,items:(d.items||[]).length,photos:Object.keys(b.photos||{}).length}};
 
 function seed(){
   const t=today();
@@ -282,7 +324,7 @@ function seed(){
     {no:1005,cust:'c1',desc:'Coffee machine descale',mode:'incl',amt:27500,issued:addDays(t,-6),due:addDays(t,8),paidOn:t,reminders:[]}],
    expenses:[{id:'e1',desc:'Parts from hardware store',amt:8450,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Fuel',amt:6200,cat:'Vehicle and fuel',date:addDays(t,-3),gst:true},{id:'e3',desc:'Phone plan',amt:6500,cat:'Phone and internet',date:addDays(t,-5),gst:true},{id:'e4',desc:'Public liability insurance',amt:42000,cat:'Insurance',date:addDays(t,-40),gst:false}],staff:[],shifts:[],leave:[],
    docs:[{id:'d1',owner:'biz',type:'Public liability insurance',title:'Public liability insurance',num:'PL-48213',expiry:addDays(t,20),remind:30},{id:'d2',owner:'biz',type:'Trade or business licence',title:'Electrical contractor licence',num:'EC-77120',expiry:addDays(t,300),remind:60},{id:'d3',owner:'biz',type:'Vehicle registration',title:'Van registration',num:'1ABC-234',expiry:addDays(t,-5),remind:30},{id:'d4',owner:'biz',type:'White card',title:'White card',num:'',expiry:'',remind:30}]};
-  addDemoStock('solo');
+  S.sample=true;addDemoStock('solo');
   save();
 }
 
@@ -303,11 +345,11 @@ function seedStaff(){
   S.shifts.forEach(x=>{if(x.date>=t)return;const d=dn(x.date)-dn(ws);if(d<=1)x.ok=true;if(x.id==='s4'){x.ok=true;x.act={start:'06:30',end:'15:00',brk:30}}});
   S.docs=[{id:'d1',owner:'biz',type:'Food business registration',title:'Food business registration',num:'FB-20931',expiry:addDays(t,120),remind:60},{id:'d2',owner:'biz',type:'Public liability insurance',title:'Public liability insurance',num:'PL-55110',expiry:addDays(t,25),remind:30},
     {id:'d3',owner:'p1',type:'Food safety certificate',title:'Food safety certificate',num:'',expiry:addDays(t,400),remind:60},{id:'d4',owner:'p2',type:'Responsible service of alcohol',title:'Responsible service of alcohol',num:'RSA-3381',expiry:addDays(t,10),remind:30},{id:'d5',owner:'p3',type:'First aid certificate',title:'First aid certificate',num:'',expiry:addDays(t,-12),remind:30},{id:'d6',owner:'p4',type:'Food safety certificate',title:'Food safety certificate',num:'',expiry:addDays(t,60),remind:30}];
-  addDemoStock('cafe');
+  S.sample=true;addDemoStock('cafe');
   save();
 }
-const tg=v=>{const g={owed:['owed','inv','wiz','sent'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
-const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money']];if(S.profile.type==='staff')base.push(['team','team','Team']);base.push(['more','dots','More']);
+const tg=v=>{const g={owed:['owed','inv','wiz','sent','invedit','cust','custedit'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
+const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money']];if(S.profile.type==='staff')base.push(['team','team','Team']);base.push(['more','gear','Settings']);
   return `<nav class="tabs" aria-label="Main">${base.map(([v,i,l])=>`<button data-a="nav" data-v="${v}" class="${R.view===v||tg(v).includes(R.view)?'on':''}"><b>${ic(i)}</b>${l}</button>`).join('')}</nav>`};
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
 const wrap=(h,m,tab=true)=>h+`<main>${m}</main>`+(tab?tabs():'');
@@ -333,7 +375,7 @@ ${F.err?`<p class="err">${esc(F.err)}</p>`:''}
 function stats(ym){
   const p=S.profile,paid=S.invoices.filter(i=>i.paidOn&&i.paidOn.startsWith(ym)),ex=S.expenses.filter(e=>e.date.startsWith(ym));
   const inT=paid.reduce((n,i)=>n+calc(i.amt,i.mode).total,0),inG=paid.reduce((n,i)=>n+calc(i.amt,i.mode).gst,0);
-  const outT=ex.reduce((n,e)=>n+e.amt,0),outG=p.gst?ex.reduce((n,e)=>n+(e.gst?calc(e.amt,'incl').gst:0),0):0;
+  const outT=ex.reduce((n,e)=>n+e.amt,0),outG=ex.reduce((n,e)=>n+(e.gst?calc(e.amt,'incl').gst:0),0);
   return{paid,ex,inT,inG,outT,outG,made:(inT-inG)-(outT-outG),gstNet:inG-outG};
 }
 function totals(){
@@ -344,21 +386,31 @@ function totals(){
   return{owed:sum(unpaid),nOwed:unpaid.length,over,overSum:sum(over),inM:sum(paidM),gstM:paidM.reduce((n,i)=>n+calc(i.amt,i.mode).gst,0)};
 }
 
+const madeLine=St=>St.made<0?'You are down <b>'+money(-St.made)+'</b>':'You made <b>'+money(St.made)+'</b>';
 function vToday(){
   const T=totals(),p=S.profile,h=new Date().getHours(),St=stats(today().slice(0,7));
   const hello=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   const attention=T.over.sort((a,b)=>status(b).days-status(a).days);
+  const fresh=!S.sample&&!S.invoices.length&&!S.expenses.length;
+  const tasks=[{t:'Send your first invoice',d:S.invoices.length>0,a:'new'},{t:'Add an expense',d:S.expenses.length>0,a:'newexp'},{t:'Add a licence or insurance',d:S.docs.length>0,a:'nav',v:'lic'}];
+  if(p.type==='staff')tasks.push({t:'Add your team',d:S.staff.length>0,a:'nav',v:'people'});
+  const showStart=!S.sample&&!S.hideStart&&tasks.some(x=>!x.d),quiet=fresh&&showStart;
+  const start=showStart?`<div class="card"><div class="row"><b>Get started</b><button class="btn small alt" data-a="hidestart" style="min-height:40px">Hide</button></div><p class="mute" style="margin:6px 0 10px">${tasks.filter(x=>x.d).length} of ${tasks.length} done</p>${tasks.map(x=>`<button class="item" style="margin-bottom:8px;min-height:56px" data-a="${x.a}"${x.v?` data-v="${x.v}"`:''}><div class="row"><span>${x.d?'✓ ':''}${esc(x.t)}</span><span class="pill ${x.d?'paid':'open'}">${x.d?'Done':'To do'}</span></div></button>`).join('')}</div>`:'';
+  const recs=S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length+S.shifts.length,age=S.created?daysBetween(S.created,today()):99,hasData=!S.sample&&recs>0&&(recs>=5||age>=2),stale=hasData&&(!S.lastBackup||daysBetween(S.lastBackup,today())>=7);
+  const nudge=stale?`<button class="item" data-a="nav" data-v="backup" style="background:var(--amb2);border-color:#f0d9a0"><b>Back up your records</b><div class="mute">${S.lastBackup?'Your last backup was '+agoText(S.lastBackup)+'.':'You have not saved a backup yet.'} Tap to save one.</div></button>`:'';
   return wrap(topbar('Today'),`
+${S.sample?`<div class="banner">This is sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
 <h2>${hello}</h2><p class="mute" style="margin-top:-8px">${esc(p.name)}</p>
 <button class="btn" data-a="new" style="margin-bottom:16px">${ic('plus',20)} New invoice</button>
-<div class="card"><div class="mute">Money owed to you</div><div class="big">${money(T.owed)}</div>
+${nudge}${start}
+${fresh?'':`<div class="card"><div class="mute">Money owed to you</div><div class="big">${money(T.owed)}</div>
 <div class="mute">${T.nOwed} unpaid ${T.nOwed===1?'invoice':'invoices'}${T.over.length?` · <b style="color:var(--red)">${money(T.overSum)} overdue</b>`:''}</div></div>
-<button class="item" data-a="nav" data-v="money"><div class="mute">Money in this month</div><div class="big" style="font-size:28px">${money(St.inT)}</div><div class="mute">Out ${money(St.outT)} · You made <b>${money(St.made)}</b></div>${p.gst?`<div class="mute">Set aside for ${REGION.taxName}: <b>${money(Math.max(0,St.gstNet))}</b></div>`:''}</button>
+<button class="item" data-a="nav" data-v="money"><div class="mute">Money in this month</div><div class="big" style="font-size:28px">${money(St.inT)}</div><div class="mute">Out ${money(St.outT)} · ${madeLine(St)}</div>${p.gst?`<div class="mute">Set aside for ${REGION.taxName}: <b>${money(Math.max(0,St.gstNet))}</b></div>`:''}</button>
 <h3>Needs your attention</h3>
 ${attention.length?attention.map(i=>`<div class="card"><div class="row"><b>${esc(cust(i.cust).name)}</b><span class="pill over">${status(i).label}</span></div>
 <div class="mute">#${i.no} · ${money(calc(i.amt,i.mode).total)}${i.reminders.length?' · reminded '+reminded(i):''}</div>
-<div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="remind" data-id="${i.no}">Send reminder</button><button class="btn small alt" data-a="paid" data-id="${i.no}">Mark paid</button></div></div>`).join(''):`<div class="card"><b>All clear</b><div class="mute">Nobody is overdue right now.</div></div>`}
-${p.type==='staff'?teamToday():''}${licToday()}${stockToday()}`);
+<div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="remind" data-id="${i.no}">Send reminder</button><button class="btn small alt" data-a="paid" data-id="${i.no}">Mark paid</button></div></div>`).join(''):`<div class="card"><b>All clear</b><div class="mute">Nobody is overdue right now.</div></div>`}`}
+${p.type==='staff'&&!quiet?teamToday():''}${quiet?'':licToday()}${quiet?'':stockToday()}`);
 }
 function teamToday(){
   if(!S.staff.length)return`<h3>Your team</h3><button class="item" data-a="nav" data-v="people"><b>Add your team</b><div class="mute">Add your people to start rostering and see estimated hours.</div></button>`;
@@ -371,11 +423,11 @@ function row(i){const s=status(i);return`<button class="item" data-a="open" data
 function vOwed(){
   const inv=[...S.invoices].sort((a,b)=>b.no-a.no),by=k=>inv.filter(i=>status(i).k===k);
   const sec=(t,l)=>l.length?`<h3>${t}</h3>${l.map(row).join('')}`:'';
-  return wrap(topbar('Get paid'),`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button>${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
+  return wrap(`<header><h1>Get paid</h1><button class="btn small alt" data-a="nav" data-v="cust">Customers</button></header>`,`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button>${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
 }
 
 function doc(i){
-  const c=cust(i.cust),p=S.profile,t=calc(i.amt,i.mode),title=p.gst?REGION.taxInvoiceTitle:REGION.plainInvoiceTitle;
+  const c=cust(i.cust),p=i.biz||S.profile,t=calc(i.amt,i.mode),title=p.gst?REGION.taxInvoiceTitle:REGION.plainInvoiceTitle;
   return`<div class="doc"><h4>${title}</h4><div><b>${esc(p.name)}</b>${p.abn?`<br>${REGION.idLabel} ${esc(p.abn)}`:''}</div>
 <p class="mute" style="margin:10px 0 0">Invoice no. #${i.no}<br>Date: ${fmtDate(i.issued)}<br>Due: ${fmtDate(i.due)}</p>
 <p style="margin:10px 0 0"><b>Bill to</b><br>${esc(c.name)}</p>
@@ -385,11 +437,47 @@ ${p.gst?`<tr><td>${REGION.taxName} (${REGION.taxRate*100}%)</td><td>${money(t.gs
 ${p.pay?`<p style="margin:14px 0 0"><b>How to pay</b><br>${esc(p.pay).replace(/\n/g,'<br>')}</p>`:''}</div>`;
 }
 function vInv(){
-  const i=S.invoices.find(x=>x.no===R.id),s=status(i);
+  const i=S.invoices.find(x=>x.no===R.id);if(!i)return vOwed();
+  const s=status(i);
   return wrap(topbar('Invoice #'+i.no,'owed'),`<div class="row" style="margin-bottom:12px"><span class="pill ${s.k}">${s.label}</span>${i.reminders.length?`<span class="mute">Reminded ${reminded(i)}</span>`:''}</div>${doc(i)}
-<div class="stack" style="margin-top:16px">${i.paidOn?`<p class="mute">Paid on ${fmtDate(i.paidOn)}.</p>`:`<button class="btn" data-a="remind" data-id="${i.no}">Send a reminder</button><button class="btn alt" data-a="paid" data-id="${i.no}">Mark as paid</button>`}</div>`);
+<div class="stack" style="margin-top:16px">${i.paidOn?`<p class="mute" style="margin:0">Paid on ${fmtDate(i.paidOn)}.</p><button class="btn alt" data-a="askunpaid" data-id="${i.no}">Mark as not paid</button>`:`<button class="btn" data-a="remind" data-id="${i.no}">Send a reminder</button><button class="btn alt" data-a="paid" data-id="${i.no}">Mark as paid</button>`}
+<button class="btn alt" data-a="editinv" data-id="${i.no}">Edit invoice</button><button class="btn alt" data-a="askdelinv" data-id="${i.no}" style="border-color:var(--red);color:var(--red)">Delete invoice</button></div>`);
 }
-
+function vInvEdit(){
+  const i=S.invoices.find(x=>x.no===IE.no);if(!i)return vOwed();
+  const biz=i.biz||S.profile,tx=REGION.taxName,amt=parseCents(IE.amt),t=calc(amt,biz.gst?IE.mode:'none');
+  return wrap(`<header><button class="back" data-a="ieback">‹ Back</button><h1>Edit invoice #${i.no}</h1></header>`,`
+<div class="banner">If you have already sent this invoice, let your customer know about any change.</div>
+<label style="margin-top:0">Who is it for?</label><div class="choices">${S.customers.map(c=>`<button class="choice ${IE.cust===c.id?'on':''}" data-a="iecust" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div>
+<label for="ie-desc">What is it for?</label><textarea id="ie-desc" data-b="IE.desc">${esc(IE.desc)}</textarea>
+<label for="ie-amt">Amount ($)</label><input id="ie-amt" data-b="IE.amt" data-live="ie" value="${esc(IE.amt)}" inputmode="decimal">
+${biz.gst?`<label>${tx}</label><div class="choices"><button class="choice ${IE.mode==='add'?'on':''}" data-a="iemode" data-v="add">Add ${tx} on top</button><button class="choice ${IE.mode==='incl'?'on':''}" data-a="iemode" data-v="incl">Price includes ${tx}</button></div>`:''}
+<div class="mute" id="ielive" style="margin-top:8px">${amt?`Customer pays <b>${money(t.total)}</b>${biz.gst?' (includes '+money(t.gst)+' '+tx+')':''}`:''}</div>
+<div class="row two" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="ie-iss">Invoice date</label><input id="ie-iss" type="date" data-b="IE.issued" value="${esc(IE.issued)}"></div><div style="flex:1"><label for="ie-due">Due date</label><input id="ie-due" type="date" data-b="IE.due" value="${esc(IE.due)}"></div></div>
+${i.paidOn?`<label for="ie-paid">Paid on</label><input id="ie-paid" type="date" data-b="IE.paidOn" value="${esc(IE.paidOn)}" max="${today()}">`:''}
+${IE.err?`<p class="err">${esc(IE.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="saveinv">Save changes</button><button class="btn alt" data-a="ieback">Cancel</button></div>`);
+}
+const pl=(n,w,w2)=>n+' '+(n===1?w:(w2||w+'s'));
+function vCust(){
+  const list=S.customers.map(c=>{const n=S.invoices.filter(i=>i.cust===c.id).length;return`<button class="item" data-a="opencust" data-id="${c.id}"><div class="row"><b>${esc(c.name)}</b><span class="mute">${pl(n,'invoice')}</span></div><div class="mute">${esc(c.contact||'No contact details')}</div></button>`}).join('');
+  return wrap(topbar('Customers','owed'),`<p class="mute">Tap a customer to fix a name or number. New customers are added when you create an invoice.</p>${list||'<p class="mute">No customers yet.</p>'}`);
+}
+function vCustEdit(){
+  return wrap(`<header><button class="back" data-a="custback">‹ Back</button><h1>Edit customer</h1></header>`,`
+<label for="c-name" style="margin-top:0">Name</label><input id="c-name" data-b="CU.name" value="${esc(CU.name)}" autocomplete="off">
+<label for="c-con">Mobile or email</label><input id="c-con" data-b="CU.contact" value="${esc(CU.contact)}">
+<p class="mute" style="font-size:14px;margin-top:6px">Changing the name also changes it on this customer's invoices.</p>
+${CU.err?`<p class="err">${esc(CU.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="savecust">Save</button><button class="btn alt" data-a="custback">Cancel</button></div>`);
+}
+function vUnpaidModal(){const i=S.invoices.find(x=>x.no===M.unpaid);if(!i)return'';const mo=new Date(i.paidOn+'T12:00:00').toLocaleDateString(REGION.locale,{month:'long'});
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Mark as not paid"><div class="sheet"><h2>Mark as not paid?</h2><p class="mute">Invoice #${i.no} for ${money(calc(i.amt,i.mode).total)} will show as unpaid again. It will come out of Money in for ${mo}${(i.biz||S.profile).gst?' and out of the '+REGION.taxName+' set aside':''}. Are you sure?</p>
+<div class="stack"><button class="btn warn" data-a="dounpaid" data-id="${i.no}">Yes, mark as not paid</button><button class="btn alt" data-a="closem">No, keep it paid</button></div></div></div>`;}
+function vDelInvModal(){const i=S.invoices.find(x=>x.no===M.delinv);if(!i)return'';
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete invoice"><div class="sheet"><h2>Delete invoice #${i.no}?</h2><p class="mute">${esc(cust(i.cust).name)} · ${money(calc(i.amt,i.mode).total)}.${i.paidOn?' It is paid, so the money also comes out of Money in.':''} If you only need to change something, use Edit instead. The number #${i.no} will not be used again.</p>
+<div class="stack"><button class="btn warn" data-a="dodelinv" data-id="${i.no}">Delete invoice</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
+function vCustModal(){const c=S.customers.find(x=>x.id===M.cust);if(!c)return'';const n=S.invoices.filter(i=>i.cust===c.id).length;
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Customer"><div class="sheet"><h2>${esc(c.name)}</h2><p class="mute">${esc(c.contact||'No contact details')}<br>${pl(n,'invoice')}</p>${n?`<p class="mute">A customer with invoices cannot be deleted. Change the name instead if it is wrong.</p>`:''}
+<div class="stack"><button class="btn" data-a="editcust" data-id="${c.id}">Edit</button>${n?'':`<button class="btn warn" data-a="delcust" data-id="${c.id}">Delete customer</button>`}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vWiz(){
   const st=D.step,steps=`<div class="steps" aria-label="Step ${st} of 3">${[1,2,3].map(n=>`<i class="${n<=st?'on':''}"></i>`).join('')}</div>`;
   const back=st===1?'owed':null;
@@ -407,10 +495,10 @@ ${S.profile.gst?`<label>${REGION.taxName}</label><div class="choices"><button cl
 <label>When is it due?</label><div class="choices">${[[0,'On receipt'],[7,'7 days'],[14,'14 days'],[30,'30 days']].map(([n,l])=>`<button class="choice ${D.days===n?'on':''}" data-a="days" data-v="${n}">${l}</button>`).join('')}</div>
 ${D.err?`<p class="err">${esc(D.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="wnext">Review</button></div></main>`}
   const inv=draftInv(),c=cust(inv.cust);
-  return head+`<main>${steps}<h2>Check and send</h2>${doc(inv)}<h3>Send it to ${esc(c.name)}</h3><div class="stack">
+  return head+`<main>${steps}<h2>Check and send</h2>${S.profile.gst&&!abnDigits(S.profile.abn)?`<div class="banner">A tax invoice needs your ${REGION.idLabel}. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="nav" data-v="biz">Add it in Settings</button> then press Back to return here.</div>`:''}${doc(inv)}<h3>Send it to ${esc(c.name)}</h3><div class="stack">
 <button class="btn" data-a="send" data-m="text">${ic('chat',20)} Send by text</button><button class="btn alt" data-a="send" data-m="email">${ic('mail',20)} Send by email</button><button class="btn alt" data-a="send" data-m="save">Save without sending</button></div></main>`;
 }
-function draftInv(){return{no:S.nextNo,cust:D.cust,desc:D.desc.trim(),mode:S.profile.gst?D.mode:'none',amt:parseCents(D.amt),issued:today(),due:addDays(today(),D.days),reminders:[]}}
+function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst},cust:D.cust,desc:D.desc.trim(),mode:S.profile.gst?D.mode:'none',amt:parseCents(D.amt),issued:today(),due:addDays(today(),D.days),reminders:[]}}
 
 function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),how=R.how==='save'?'saved':R.how==='email'?'emailed to '+esc(c.name):'texted to '+esc(c.name);
   return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>Invoice #${i.no} ${how}</h2><p class="mute">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
@@ -426,16 +514,16 @@ function vMoney(){
   return wrap(topbar('My money'),`
 <div class="choices"><button class="choice ${!R.last?'on':''}" data-a="mm" data-v="0">This month</button><button class="choice ${R.last?'on':''}" data-a="mm" data-v="1">Last month</button></div>
 <p class="mute" style="margin:8px 0 12px">${label}</p>
-<div class="card"><div class="mute">You made</div><div class="big">${money(St.made)}</div><div class="mute">${p.gst?'After '+REGION.taxName+'. ':''}Before income tax.</div></div>
+<div class="card"><div class="mute">${St.made<0?'You are down':'You made'}</div><div class="big">${money(Math.abs(St.made))}</div><div class="mute">${p.gst||St.inG>0||St.outG>0?'After '+REGION.taxName+'. ':''}Before income tax.</div></div>
 <div class="row" style="gap:12px;align-items:stretch"><div class="card" style="flex:1"><div class="mute">Money in</div><b style="font-size:22px">${money(St.inT)}</b></div><div class="card" style="flex:1"><div class="mute">Money out</div><b style="font-size:22px">${money(St.outT)}</b></div></div>
-${p.gst?`<div class="card"><div class="mute">Set aside for ${REGION.taxName}</div><div style="font-size:26px;font-weight:700">${money(Math.max(0,St.gstNet))}</div><div class="mute">${REGION.taxName} you charged ${money(St.inG)} minus ${REGION.taxName} you paid on purchases ${money(St.outG)}.${St.gstNet<0?' This month you paid more than you charged.':''}</div></div>`:''}
+${p.gst||St.inG>0||St.outG>0?`<div class="card"><div class="mute">Set aside for ${REGION.taxName}</div><div style="font-size:26px;font-weight:700">${money(Math.max(0,St.gstNet))}</div><div class="mute">${REGION.taxName} you charged ${money(St.inG)} minus ${REGION.taxName} you paid on purchases ${money(St.outG)}.${St.gstNet<0?' This month you paid more than you charged.':''}</div></div>`:''}
 <button class="btn" data-a="newexp">${ic('plus',20)} Add an expense</button>
 <h3>What happened</h3>
 ${acts.length?acts.map(a=>{const body=`<div class="row"><b>${esc(a.t)}${a.rc?' '+ic('clip',16):''}</b><b style="color:${a.k==='in'?'var(--g)':'var(--ink)'}">${a.k==='in'?'+':'−'}${money(a.amt)}</b></div><div class="mute">${fmtDate(a.date)} · ${esc(a.sub)}</div>`;return a.k==='out'?`<button class="item" data-a="openexp" data-id="${a.id}">${body}</button>`:`<div class="item" style="cursor:default">${body}</div>`}).join(''):'<p class="mute">Nothing here yet.</p>'}`);
 }
 function vExp(){
   const p=S.profile;
-  return wrap(topbar('Add an expense','money'),`
+  return wrap(topbar(E.id?'Edit expense':'Add an expense','money'),`
 <label for="e-desc" style="margin-top:0">What was it for?</label><input id="e-desc" data-b="E.desc" value="${esc(E.desc)}" placeholder="e.g. Fuel, parts, phone bill">
 <label for="e-amt">How much did you pay? ($)</label><input id="e-amt" data-b="E.amt" value="${esc(E.amt)}" inputmode="decimal" placeholder="0.00">
 <label>What kind of expense?</label><div class="choices">${CATS.map(c=>`<button class="choice ${E.cat===c?'on':''}" data-a="ecat" data-v="${esc(c)}">${c}</button>`).join('')}</div>
@@ -445,7 +533,7 @@ ${p.gst?`<label>Did the price include ${REGION.taxName}?</label><div class="choi
 <label>Receipt photo <span class="mute">(optional)</span></label>
 <input type="file" id="p-cam" accept="image/*" capture="environment" hidden data-file="1"><input type="file" id="p-gal" accept="image/*" hidden data-file="1">
 ${E.photo?`<img class="thumb" src="${E.photo}" alt="Photo of your receipt"><button class="btn alt small" data-a="rmphoto">Remove photo</button>`:`<div class="choices"><button class="choice" data-a="pick" data-v="p-cam">${ic('cam',20)} Take a photo</button><button class="choice" data-a="pick" data-v="p-gal">${ic('clip',20)} Choose a photo</button></div>`}
-${E.err?`<p class="err">${esc(E.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="saveexp">Save expense</button></div>`,true);
+${E.err?`<p class="err">${esc(E.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="saveexp">${E.id?'Save changes':'Save expense'}</button></div>`,true);
 }
 function vTeam(){
   const ws=R.week||weekStart(today()),W=weekStats(ws),head=`<header><h1>Team</h1><button class="btn small alt" data-a="nav" data-v="people">People</button></header>`;
@@ -454,10 +542,10 @@ function vTeam(){
   const days=DAYS.map((nm,i)=>{const d=addDays(ws,i),sh=W.list.filter(x=>x.date===d);
     return`<div class="row" style="margin-top:16px"><div><b>${nm}</b> <span class="mute">${dm(d)}${d===t?' · Today':''}</span></div><button class="btn small alt" data-a="newshift" data-d="${d}" aria-label="Add a shift on ${nm}">${ic('plus',18)} Add</button></div>`+leaveLine(d)+
     (sh.length?sh.map(x=>{const p=person(x.staff),c=shiftCalc(x),o=overlaps(x),lv=onLeave(x);
-      return`<button class="item" style="margin:8px 0 0" data-a="openshift" data-id="${x.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span>${fmtTime(x.start)} – ${fmtTime(x.end)}</span></div><div class="row"><span class="mute">${hrs(c.paid)}${x.brk?' · '+x.brk+' min break':''}${c.overnight?' · finishes next day':''}</span><span>${o?'<span class="pill over">Overlap</span> ':''}${lv?'<span class="pill over">On leave</span>':''}</span></div></button>`}).join(''):'<p class="mute" style="margin:6px 0 0">No shifts</p>');}).join('');
+      return`<button class="item" style="margin:8px 0 0" data-a="openshift" data-id="${x.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span>${fmtTime(x.start)} – ${fmtTime(x.end)}</span></div><div class="row"><span class="mute">${hrs(c.paid)}${x.brk?' · '+x.brk+' min break':''}${c.overnight?' · finishes next day':''}</span><span>${o?'<span class="pill over">Double-booked</span> ':''}${lv?'<span class="pill over">On leave</span>':''}</span></div></button>`}).join(''):'<p class="mute" style="margin:6px 0 0">No shifts</p>');}).join('');
   return wrap(head,`${teamTabs('team')}${weekNav(ws)}
 <div class="card"><div class="mute">Hours this week</div><div class="big">${hrs(W.mins)}</div><div>Estimated wage cost <b>${money(W.cost)}</b></div><p class="mute" style="margin:8px 0 0;font-size:14px">An estimate: hours times the hourly rate you entered. It is not pay. It leaves out award rates, overtime, leave loading and super.</p></div>
-${W.ov?`<div class="banner" style="background:var(--red2);color:var(--red)">${W.ov} ${W.ov===1?'shift overlaps':'shifts overlap'} for the same person. Look for the red "Overlap" tags. Overlapping hours are counted twice until you fix them.</div>`:''}
+${W.ov?`<div class="banner" style="background:var(--red2);color:var(--red)">${W.ov} ${W.ov===1?'shift is':'shifts are'} double-booked for the same person. Look for the red "Double-booked" tags. Those hours are counted twice until you fix them.</div>`:''}
 ${W.lv?`<div class="banner" style="background:var(--red2);color:var(--red)">${W.lv} ${W.lv===1?'shift falls':'shifts fall'} on a day the person is on leave. Look for the red "On leave" tags.</div>`:''}
 <button class="btn" data-a="newshift" data-d="${def}">${ic('plus',20)} Add a shift</button>
 ${W.by.length?`<h3>Hours by person</h3><div class="card">${W.by.map(b=>`<div class="row" style="padding:4px 0"><b>${esc(b.p.name)}</b><span>${hrs(b.mins)} · ${money(b.cost)}</span></div>`).join('')}</div>`:''}
@@ -465,13 +553,13 @@ ${W.by.length?`<h3>Hours by person</h3><div class="card">${W.by.map(b=>`<div cla
 ${W.list.length?`<button class="btn alt" data-a="copywk" style="margin-top:20px">Copy this week to next week</button>`:''}`);
 }
 function vShift(){
-  return`<header><button class="back" data-a="tback">‹ Back</button><h1>${SH.worked?'Add worked hours':'Add a shift'}</h1></header><main>
+  return`<header><button class="back" data-a="tback">‹ Back</button><h1>${SH.id?(SH.extra?'Edit hours':'Edit shift'):(SH.worked?'Add worked hours':'Add a shift')}</h1></header><main>
 <label style="margin-top:0">Who is working?</label><div class="choices">${S.staff.map(p=>`<button class="choice ${SH.staff===p.id?'on':''}" data-a="spick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
 <label for="s-date">Day</label><input id="s-date" type="date" data-b="SH.date" data-live="shift" value="${esc(SH.date)}">
-<div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="s-start">Starts</label><input id="s-start" type="time" data-b="SH.start" data-live="shift" value="${esc(SH.start)}"></div><div style="flex:1"><label for="s-end">Finishes</label><input id="s-end" type="time" data-b="SH.end" data-live="shift" value="${esc(SH.end)}"></div></div>
+<div class="row two" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="s-start">Starts</label><input id="s-start" type="time" data-b="SH.start" data-live="shift" value="${esc(SH.start)}"></div><div style="flex:1"><label for="s-end">Finishes</label><input id="s-end" type="time" data-b="SH.end" data-live="shift" value="${esc(SH.end)}"></div></div>
 <label>Unpaid break</label><div class="choices three">${[[0,'None'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour']].map(([n,l])=>`<button class="choice ${SH.brk===n?'on':''}" data-a="sbrk" data-v="${n}">${l}</button>`).join('')}</div>
 <div class="card" style="margin-top:16px" id="slive">${shiftPreview()}</div>
-${SH.err?`<p class="err">${esc(SH.err)}</p>`:''}<button class="btn" data-a="saveshift">${SH.worked?'Save hours':'Save shift'}</button></main>`+tabs();
+${SH.err?`<p class="err">${esc(SH.err)}</p>`:''}<button class="btn" data-a="saveshift">${SH.id?'Save changes':(SH.worked?'Save hours':'Save shift')}</button></main>`+tabs();
 }
 const EMPHINT={full:'Full time staff build up paid annual leave and sick or carer\'s leave under the national standards.',part:'Part time staff build up the same leave, in proportion to their usual hours.',casual:'Casual staff do not build up paid annual or sick leave. They usually get a loading in their pay instead.'};
 function vPeople(){
@@ -492,7 +580,7 @@ function vSheets(){
   const ws=R.week||weekStart(today()),T=tsStats(ws);
   const rows=T.list.map(x=>{const p=person(x.staff),w=workedOf(x),c=shiftCalc(w),r=shiftCalc(x);
     return`<button class="item" style="margin:0 0 8px" data-a="tsopen" data-id="${x.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span>${onLeave(x)?'<span class="pill over">On leave</span> ':''}<span class="pill ${x.ok?'paid':'open'}">${x.ok?(x.act?'Changed':x.extra?'Added':'Confirmed'):'To confirm'}</span></span></div><div class="row" style="align-items:flex-start"><span class="mute">${dshort(x.date)} · ${fmtTime(w.start)} – ${fmtTime(w.end)}</span><span style="white-space:nowrap${x.ok?'':';color:var(--mute)'}">${x.ok?hrs(c.paid):hrs(r.paid)+' rostered'}</span></div>${x.act?`<div class="mute" style="font-size:14px">Rostered ${hrs(r.paid)}</div>`:''}</button>`}).join('');
-  return wrap(teamHead('Team'),`${teamTabs('sheets')}${weekNav(ws)}
+  return wrap(teamHead('Team'),`${teamTabs('sheets')}${weekNav(ws)}<p class="mute" style="margin:0 0 12px;font-size:15px">Check each shift against what really happened. Then add the wages to My money.</p>
 <div class="card"><div class="mute">Confirmed hours</div><div class="big">${hrs(T.mins)}</div><div>Estimated wage cost <b>${money(T.cost)}</b></div><p class="mute" style="margin:8px 0 0;font-size:14px">Rostered so far: ${hrs(T.rostered)}. An estimate, not pay.</p></div>
 ${wagesExp(ws)?`<div class="card" style="background:var(--g2)"><div class="row"><span>Wages in My money</span><b>${money(wagesExp(ws).amt)}</b></div>${superExp(ws)?`<div class="row" style="margin-top:4px"><span>Super in My money</span><b>${money(superExp(ws).amt)}</b></div>`:''}</div>`:''}
 ${T.pending?`<div class="banner">${T.pending} ${T.pending===1?'shift is':'shifts are'} still to confirm. Tap a shift to check the hours, or confirm them all as rostered.</div>`:''}
@@ -506,7 +594,7 @@ function vTsEdit(){
   return wrap(`<header><button class="back" data-a="tsback">‹ Back</button><h1>Check hours</h1></header>`,`
 <div class="card"><b>${esc(p?p.name:'Removed person')}</b><div class="mute">${dshort(x.date)}<br>Rostered ${fmtTime(x.start)} – ${fmtTime(x.end)}${x.brk?', '+x.brk+' min break':''} (${hrs(r.paid)})</div></div>
 ${x.extra?'':`<button class="btn" data-a="tsasis">Worked as rostered</button><p class="mute" style="text-align:center;margin:12px 0">or enter the hours they really worked</p>`}
-<div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="t-start" style="margin-top:0">Started</label><input id="t-start" type="time" data-b="TS.start" data-live="ts" value="${esc(TS.start)}"></div><div style="flex:1"><label for="t-end" style="margin-top:0">Finished</label><input id="t-end" type="time" data-b="TS.end" data-live="ts" value="${esc(TS.end)}"></div></div>
+<div class="row two" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="t-start" style="margin-top:0">Started</label><input id="t-start" type="time" data-b="TS.start" data-live="ts" value="${esc(TS.start)}"></div><div style="flex:1"><label for="t-end" style="margin-top:0">Finished</label><input id="t-end" type="time" data-b="TS.end" data-live="ts" value="${esc(TS.end)}"></div></div>
 <label>Unpaid break</label><div class="choices three">${[[0,'None'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour']].map(([n,l])=>`<button class="choice ${TS.brk===n?'on':''}" data-a="tsbrk" data-v="${n}">${l}</button>`).join('')}</div>
 <div class="card" style="margin-top:16px" id="tlive">${tsPreview(x)}</div>
 ${TS.err?`<p class="err">${esc(TS.err)}</p>`:''}<button class="btn" data-a="tssave">Save these hours</button>`);
@@ -525,13 +613,13 @@ function vLeave(){
   const list=[...S.leave].sort((a,b)=>b.from.localeCompare(a.from)).map(l=>{const q=person(l.staff);
     return`<button class="item" data-a="openleave" data-id="${l.id}"><div class="row"><b>${esc(q?q.name:'Removed person')}</b><span class="pill ${l.from>t?'open':'paid'}">${l.from>t?'Booked':'Taken'}</span></div><div class="row"><span class="mute">${esc(l.type)} · ${l.from===l.to?dm(l.from):dm(l.from)+' – '+dm(l.to)}</span><span>${hh(l.hours)}</span></div></button>`}).join('');
   return wrap(teamHead('Team'),`${teamTabs('leave')}${cards}<h3>Leave booked and taken</h3>${list||'<p class="mute">No leave recorded yet.</p>'}
-<p class="mute" style="font-size:14px;margin-top:16px">A guide only. Full and part time staff build up 4 weeks of paid annual leave and 10 days of paid sick or carer's leave a year, in proportion to their usual hours (the National Employment Standards). Awards and agreements can give more, and some shift workers get 5 weeks. This estimate counts calendar weeks from the start date and does not know about public holidays or unpaid leave. Check with Fair Work or your accountant.</p>`);
+<details style="margin-top:16px"><summary style="font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center">How leave is worked out</summary><p class="mute" style="font-size:14px;margin-top:0">A guide only. Full and part time staff build up 4 weeks of paid annual leave and 10 days of paid sick or carer's leave a year, in proportion to their usual hours (the National Employment Standards). Awards and agreements can give more, and some shift workers get 5 weeks. This estimate counts calendar weeks from the start date and does not know about public holidays or unpaid leave. Check with Fair Work or your accountant.</p></details>`);
 }
 function vLeaveAdd(){
-  return`<header><button class="back" data-a="lvback">‹ Back</button><h1>Add leave</h1></header><main>
+  return`<header><button class="back" data-a="lvback">‹ Back</button><h1>${LV.id?'Edit leave':'Add leave'}</h1></header><main>
 <label style="margin-top:0">Who?</label><div class="choices">${S.staff.map(p=>`<button class="choice ${LV.staff===p.id?'on':''}" data-a="lvpick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
 <label>What kind?</label><div class="choices three">${['Annual leave',PERSONAL,'Other leave'].map(k=>`<button class="choice ${LV.type===k?'on':''}" data-a="lvtype" data-v="${k}">${k.replace(' leave','')}</button>`).join('')}</div>
-<div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="l-from">First day</label><input id="l-from" type="date" data-b="LV.from" data-live="leave" value="${esc(LV.from)}"></div><div style="flex:1"><label for="l-to">Last day</label><input id="l-to" type="date" data-b="LV.to" data-live="leave" value="${esc(LV.to)}"></div></div>
+<div class="row two" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="l-from">First day</label><input id="l-from" type="date" data-b="LV.from" data-live="leave" value="${esc(LV.from)}"></div><div style="flex:1"><label for="l-to">Last day</label><input id="l-to" type="date" data-b="LV.to" data-live="leave" value="${esc(LV.to)}"></div></div>
 <label for="l-hours">Hours of leave</label><input id="l-hours" data-b="LV.hours" data-live="leave" value="${esc(LV.hours)}" inputmode="decimal"><p class="mute" style="margin-top:6px;font-size:14px">Worked out as ${dayHours(LV.staff&&person(LV.staff))} hours for each weekday, from their usual weekly hours. Change it if they work different days.</p>
 <div class="card" style="margin-top:12px" id="llive">${leavePreview()}</div>
 ${LV.err?`<p class="err">${esc(LV.err)}</p>`:''}<button class="btn" data-a="savelv">Save leave</button></main>`+tabs();
@@ -581,7 +669,7 @@ ${WG.err?`<p class="err">${esc(WG.err)}</p>`:''}<div class="stack" style="margin
 }
 function vStock(){
   const L=S.items,now=L.filter(needsOrder),ord=L.filter(i=>itemSt(i).rank<=1&&i.ordered),ok=L.filter(i=>itemSt(i).rank===2),val=L.reduce((n,i)=>n+Math.round(Math.max(0,i.qty)*(i.cost||0)),0);
-  const row=i=>{const st=itemSt(i),od=i.ordered&&st.rank<=1;return`<button class="item" data-a="openitem" data-id="${i.id}"><div class="row"><b>${esc(i.name)}</b><span class="pill ${od?'paid':st.k}" style="white-space:nowrap">${od?'Ordered':st.short}</span></div><div class="mute">${fq(i.qty)} ${esc(i.unit||'')}${i.low?' · order at '+fq(i.low):''}${suppName(i.supp)?' · '+esc(suppName(i.supp)):''}</div></button>`};
+  const row=i=>{const st=itemSt(i),od=i.ordered&&st.rank<=1;return`<div class="item" style="display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;cursor:default"><button data-a="openitem" data-id="${i.id}" style="flex:1;min-width:0;text-align:left;background:none;border:0;font:inherit;color:inherit;padding:8px 4px;min-height:56px;cursor:pointer"><div class="row"><b>${esc(i.name)}</b><span class="pill ${od?'paid':st.k}" style="white-space:nowrap">${od?'Ordered':st.short}</span></div><div class="mute">${fq(i.qty)} ${esc(i.unit||'')}${i.low?' · order at '+fq(i.low):''}${suppName(i.supp)?' · '+esc(suppName(i.supp)):''}</div></button><button class="btn alt small" style="min-width:48px;width:48px;padding:0;flex:none" data-a="qstep" data-id="${i.id}" data-v="-1" aria-label="Used one ${esc(i.name)}">−</button><button class="btn alt small" style="min-width:48px;width:48px;padding:0;flex:none" data-a="qstep" data-id="${i.id}" data-v="1" aria-label="Got one more ${esc(i.name)}">+</button></div>`};
   const grp=(t,l)=>l.length?`<h3>${t}</h3>${l.map(row).join('')}`:'';
   return wrap(topbar('Stock and suppliers','more'),`${stockTabs('stock')}
 ${L.length?`<div class="row" style="gap:8px;align-items:stretch;margin-bottom:12px"><div class="card" style="flex:1;margin:0"><div class="mute">To order</div><b style="font-size:26px;color:${now.length?'var(--red)':'var(--ink)'}">${now.length}</b></div><div class="card" style="flex:1;margin:0"><div class="mute">Ordered</div><b style="font-size:26px">${ord.length}</b></div><div class="card" style="flex:1;margin:0"><div class="mute">OK</div><b style="font-size:26px">${ok.length}</b></div></div>${val?`<p class="mute" style="margin:0 0 12px">Stock on hand is worth about <b>${money(val)}</b> (items with a cost).</p>`:''}`:`<div class="card"><b>Nothing here yet</b><p class="mute" style="margin:6px 0 0">Add the things you keep on hand. Tell the app when you use some or get more, and it will show what is running low.</p></div>`}
@@ -626,13 +714,13 @@ function vItem(){
   const mvLine=m=>`<div class="row" style="padding:4px 0"><span class="mute">${fmtDate(m.date)} · ${m.type==='in'?'Got more':m.type==='out'?'Used':'Counted'}</span><b>${m.type==='count'?fq(m.qty)+' '+esc(i.unit||'')+' (was '+fq(m.qty-m.delta)+')':(m.delta>0?'+':'−')+fq(Math.abs(m.delta))}</b></div>`;
   return`<header><button class="back" data-a="snav" data-v="stock">‹ Back</button><h1>${esc(i.name)}</h1></header><main>
 <div class="card"><div class="row"><div class="mute">On hand</div><span class="pill ${od?'paid':st.k}">${od?'Ordered':st.short}</span></div><div class="big">${fq(i.qty)} <span style="font-size:20px;font-weight:600">${esc(i.unit||'')}</span></div>${i.low?`<div class="mute">Order more when it gets down to ${fq(i.low)}</div>`:''}${od?`<div class="mute">Ordered ${daysBetween(i.ordered,today())===0?'today':daysBetween(i.ordered,today())+' days ago'}</div>`:''}</div>
-<div class="choices three"><button class="choice" data-a="move" data-t="out" data-id="${i.id}">Used some</button><button class="choice" data-a="move" data-t="in" data-id="${i.id}">Got more</button><button class="choice" data-a="move" data-t="count" data-id="${i.id}">Count</button></div>
+<div class="choices three"><button class="choice" data-a="move" data-t="out" data-id="${i.id}">Used some</button><button class="choice" data-a="move" data-t="in" data-id="${i.id}">Got more</button><button class="choice" data-a="move" data-t="count" data-id="${i.id}">Recount</button></div>
 <div class="card" style="margin-top:12px"><div class="row"><span class="mute">Supplier</span><b>${esc(suppName(i.supp)||'None')}</b></div>${i.order?`<div class="row"><span class="mute">Usual order</span><b>${fq(i.order)} ${esc(i.unit||'')}</b></div>`:''}${i.cost?`<div class="row"><span class="mute">Cost of one</span><b>${money(i.cost)}</b></div><div class="row"><span class="mute">Worth</span><b>${money(Math.round(Math.max(0,i.qty)*i.cost))}</b></div>`:''}</div>
 ${mv.length?`<h3>Recent changes</h3><div class="card">${mv.map(mvLine).join('')}</div>`:''}
-<div class="stack" style="margin-top:16px">${od?'<button class="btn alt" data-a="unorder" data-id="'+i.id+'">I have not ordered it after all</button>':''}<button class="btn alt" data-a="edititem" data-id="${i.id}">Edit item</button><button class="btn warn" data-a="askdelitem" data-id="${i.id}">Delete item</button></div></main>`+tabs();
+<div class="stack" style="margin-top:16px">${od?'<button class="btn alt" data-a="unorder" data-id="'+i.id+'">I have not ordered it after all</button>':''}${mv.length?`<button class="btn alt" data-a="undomove" data-id="${i.id}">Undo my last change</button>`:''}<button class="btn alt" data-a="edititem" data-id="${i.id}">Edit item</button><button class="btn warn" data-a="askdelitem" data-id="${i.id}">Delete item</button></div></main>`+tabs();
 }
 function vMove(){
-  const i=S.items.find(x=>x.id===MV.item),t=MV.type,title=t==='out'?'Used some':t==='in'?'Got more':'Count';
+  const i=S.items.find(x=>x.id===MV.item),t=MV.type,title=t==='out'?'Used some':t==='in'?'Got more':'Recount';
   return`<header><button class="back" data-a="mvback">‹ Back</button><h1>${title}</h1></header><main>
 <div class="card"><b>${esc(i.name)}</b><div class="mute">You have ${fq(i.qty)} ${esc(i.unit||'')} now</div></div>
 <label style="margin-top:0" for="m-qty">${t==='out'?'How many did you use?':t==='in'?'How many did you get?':'How many are there now?'}</label>
@@ -643,24 +731,65 @@ ${S.profile.gst?`<label>Did that price include ${REGION.taxName}?</label><div cl
 ${t==='count'?`<p class="mute" style="font-size:14px">Use this after a stocktake, to fix the number if it is wrong.</p>`:''}
 ${MV.err?`<p class="err">${esc(MV.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="mvsave">Save</button></div></main>`+tabs();
 }
-function vSoon(){const n={money:['My money','Income, expenses, what to set aside for tax and your cash outlook.'],more:['More','Settings, your business details and help.']}[R.view];
-  return wrap(topbar(n[0]),`<div class="card soon"><b>Coming next</b><p class="mute">${n[1]}</p></div>${R.view==='more'?`<div class="stack"><button class="btn" data-a="nav" data-v="stock">Stock and suppliers</button><button class="btn" data-a="nav" data-v="lic">${ic('clip',20)} Licences and certificates</button><button class="btn alt" data-a="settype">${S.profile.type==='staff'?'Switch to "Just me"':'Switch to "I have staff"'}</button><button class="btn alt" data-a="demo">Reload sample data: just me</button><button class="btn alt" data-a="demostaff">Reload sample data: business with staff</button><button class="btn warn" data-a="reset">Start again from the beginning</button></div>`:''}`);}
-
+function vSettings(){
+  const p=S.profile,staff=p.type==='staff';
+  return wrap(topbar('Settings'),`
+${S.sample?`<div class="banner">You are looking at sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
+<h3 style="margin-top:4px">Your business</h3>
+<button class="item" data-a="nav" data-v="biz"><div class="row"><b>${esc(p.name)}</b><span class="mute">Change</span></div><div class="mute">${REGION.idLabel} ${p.abn?esc(p.abn):'not added'} · ${REGION.taxName} ${p.gst?'registered':'not registered'}</div></button>
+<h3>Your data</h3>
+<button class="item" data-a="nav" data-v="backup"><div class="row"><b>Back up and restore</b></div><div class="mute">${backupLine()}</div></button>
+<h3>Your team</h3>
+<button class="item" data-a="settype"><div class="row"><b>I have staff</b><span class="pill ${staff?'paid':'open'}">${staff?'On':'Off'}</span></div><div class="mute">Shows the Team tab: roster, timesheets and leave. Nothing is deleted when you turn it off.</div></button>
+<h3>Also in the app</h3>
+<button class="item" data-a="nav" data-v="stock"><b>Stock and suppliers</b></button>
+<button class="item" data-a="nav" data-v="lic"><b>Licences and certificates</b></button>
+${S.sample?`<h3>Sample data</h3><div class="stack"><button class="btn alt" data-a="demo">Load sample data: just me</button><button class="btn alt" data-a="demostaff">Load sample data: business with staff</button></div>`:''}
+<h3>Start over</h3>
+<button class="btn alt" data-a="askreset" style="border-color:var(--red);color:var(--red)">Delete everything and start again</button>`);
+}
+function vBiz(){
+  const idl=REGION.idLabel,tx=REGION.taxName;
+  return wrap(topbar('Your business','more'),`
+<label for="b-name" style="margin-top:0">Business name</label><input id="b-name" data-b="BZ.name" value="${esc(BZ.name)}" autocomplete="organization">
+<label for="b-abn">${idl} <span class="mute">(optional)</span></label><input id="b-abn" data-b="BZ.abn" value="${esc(BZ.abn)}" inputmode="numeric" placeholder="11 digits">
+<label>Are you registered for ${tx}?</label><div class="choices"><button class="choice ${BZ.gst?'on':''}" data-a="bgst" data-v="1">Yes</button><button class="choice ${!BZ.gst?'on':''}" data-a="bgst" data-v="0">No / not sure</button></div>
+<p class="mute" style="margin-top:6px;font-size:14px">${BZ.gst?'New invoices will be tax invoices, with '+tx+' added or included.':'New invoices will not show '+tx+'.'} Invoices you have already made keep the details they were made with.</p>
+${BZ.gst&&!abnDigits(BZ.abn)?`<div class="banner">A tax invoice needs your ${idl}. Add it so your invoices are valid.</div>`:''}
+<label for="b-pay">How should customers pay you?</label><textarea id="b-pay" data-b="BZ.pay" placeholder="e.g. PayID, or BSB and account number">${esc(BZ.pay)}</textarea>
+${BZ.err?`<p class="err">${esc(BZ.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="savebiz">Save</button><button class="btn alt" data-a="nav" data-v="more">Cancel</button></div>`);
+}
+function vBackup(){
+  return wrap(topbar('Back up and restore','more'),`
+<div class="card"><b>Your records are kept on this phone only.</b><p class="mute" style="margin:6px 0 0">If the phone is lost or reset, or the app's data is cleared, they are gone. A backup file is your safety net. Save one every week, and after a busy day.</p></div>
+<div class="card"><div class="mute">${backupLine()}</div><button class="btn" data-a="backup" style="margin-top:12px">Save a backup</button>
+<p class="mute" style="font-size:14px;margin:10px 0 0">You will be asked where to put it. Choose somewhere safe, such as your email, Files or cloud storage. The file includes your photos.</p></div>
+<h3>Restore</h3><div class="card"><p class="mute" style="margin:0 0 12px">Have a backup file? Choose it here to bring your records back. You will see what is in it before anything changes.</p>
+<input type="file" id="bk-file" accept=".json,application/json" hidden data-restore="1"><button class="btn alt" data-a="pick" data-v="bk-file">Choose a backup file</button>${BKERR?`<p class="err">${esc(BKERR)}</p>`:''}</div>`);
+}
+function vResetModal(){const n=S?S.invoices.length+S.expenses.length+S.shifts.length+S.docs.length+S.items.length:0;
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete everything"><div class="sheet"><h2>Delete everything?</h2><p class="mute">This removes all ${n} records and photos from this phone: invoices, expenses, shifts, licences, stock and settings. It cannot be undone${S&&S.lastBackup?'. Your last backup was '+agoText(S.lastBackup)+'.':', and you have not saved a backup.'}</p>
+<div class="stack"><button class="btn" data-a="backup">Save a backup first</button><button class="btn warn" data-a="doreset">Delete everything</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
+function vRestoreModal(){const u=M.restore.sum,cur=S&&(S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length)>0;
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Restore backup"><div class="sheet"><h2>Restore this backup?</h2><p class="mute"><b>${esc(u.name)}</b>${u.created?'<br>Saved on '+fmtDate(u.created):''}<br>${pl(u.inv,'invoice')} · ${pl(u.exp,'expense')} · ${pl(u.staff,'person','people')} · ${pl(u.items,'stock item')} · ${pl(u.photos,'photo')}</p>
+<p class="mute">${cur?'This replaces everything currently in the app. You can undo it for a few seconds afterwards, but it is safest to save a backup of your current records first.':'Your records will be brought back.'}</p>
+<div class="stack">${cur?'<button class="btn alt" data-a="backup">Save a backup of my current records first</button>':''}<button class="btn warn" data-a="dorestore">Replace with this backup</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
 function vExpModal(){const e=S.expenses.find(x=>x.id===M.exp);if(!e)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Expense"><div class="sheet"><h2>${esc(e.desc)}</h2><p class="mute">${money(e.amt)} · ${esc(e.cat)} · ${fmtDate(e.date)}</p>
 ${e.receipt?(M.img?`<img class="thumb" style="max-height:340px" src="${M.img}" alt="Receipt photo">`:(M.loaded?'<p class="mute">The photo could not be found on this device.</p>':'<p class="mute">Loading photo…</p>')):''}
-<div class="stack"><button class="btn warn" data-a="delexp" data-id="${e.id}">Delete this expense</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+<div class="stack"><button class="btn" data-a="editexp" data-id="${e.id}">Edit this expense</button><button class="btn warn" data-a="delexp" data-id="${e.id}">Delete this expense</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vShiftModal(){const x=S.shifts.find(q=>q.id===M.shift);if(!x)return'';const p=person(x.staff),c=shiftCalc(x);
-  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Shift"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${fmtDate(x.date)}<br>${fmtTime(x.start)} – ${fmtTime(x.end)}${c.overnight?' (finishes next day)':''}<br>${hrs(c.paid)} paid${x.brk?' after a '+x.brk+' minute break':''}${p?' · estimated '+money(Math.round(c.paid*p.rate/60)):''}</p>${overlaps(x)?'<p class="err">This overlaps another shift for the same person.</p>':''}
-<div class="stack"><button class="btn warn" data-a="delshift" data-id="${x.id}">Delete this shift</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
-function vPersonModal(){const p=person(M.person);if(!p)return'';const n=S.shifts.filter(x=>x.staff===p.id).length;
-  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Person"><div class="sheet"><h2>${esc(p.name)}</h2><p class="mute">${money(p.rate)} per hour${n?' · '+n+(n===1?' shift':' shifts')+' on the roster':''}</p>${n?'<p class="mute">Removing them also removes their shifts.</p>':''}
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Shift"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${fmtDate(x.date)}<br>${fmtTime(x.start)} – ${fmtTime(x.end)}${c.overnight?' (finishes next day)':''}<br>${hrs(c.paid)} paid${x.brk?' after a '+x.brk+' minute break':''}${p?' · estimated '+money(Math.round(c.paid*p.rate/60)):''}</p>${overlaps(x)?'<p class="err">This is double-booked: the same person has another shift at that time.</p>':''}
+<div class="stack"><button class="btn" data-a="editshift" data-id="${x.id}">Edit this shift</button><button class="btn warn" data-a="delshift" data-id="${x.id}">Delete this shift</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+function vPersonModal(){const p=person(M.person);if(!p)return'';
+  const ns=S.shifts.filter(x=>x.staff===p.id).length,nl=S.leave.filter(x=>x.staff===p.id).length,nd=S.docs.filter(x=>x.owner===p.id).length,gone=[ns&&pl(ns,'shift'),nl&&pl(nl,'leave record'),nd&&pl(nd,'licence or certificate')].filter(Boolean);
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Person"><div class="sheet"><h2>${esc(p.name)}</h2><p class="mute">${money(p.rate)} per hour</p>${gone.length?`<p class="mute"><b>Removing them also removes:</b> ${gone.join(', ')}.</p>`:''}
 <div class="stack"><button class="btn" data-a="editperson" data-id="${p.id}">Edit rate and leave</button><button class="btn warn" data-a="delperson" data-id="${p.id}">Remove this person</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vCopyModal(){const ws=R.week||weekStart(today()),n=weekStats(ws).list.length;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Copy week"><div class="sheet"><h2>Copy to next week?</h2><p class="mute">${n} ${n===1?'shift':'shifts'} from ${dm(ws)} – ${dm(addDays(ws,6))} will be copied to ${dm(addDays(ws,7))} – ${dm(addDays(ws,13))}. Shifts already there are not doubled up.</p>
 <div class="stack"><button class="btn" data-a="docopy">Copy shifts</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 function vLeaveModal(){const l=S.leave.find(x=>x.id===M.leave);if(!l)return'';const p=person(l.staff);
-  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Leave"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${esc(l.type)}<br>${fmtDate(l.from)}${l.from===l.to?'':' to '+fmtDate(l.to)}<br>${hh(l.hours)}</p><div class="stack"><button class="btn warn" data-a="dellv" data-id="${l.id}">Delete this leave</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Leave"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${esc(l.type)}<br>${fmtDate(l.from)}${l.from===l.to?'':' to '+fmtDate(l.to)}<br>${hh(l.hours)}</p><div class="stack"><button class="btn" data-a="editleave" data-id="${l.id}">Edit this leave</button><button class="btn warn" data-a="dellv" data-id="${l.id}">Delete this leave</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vShareModal(){return`<div class="modal" role="dialog" aria-modal="true" aria-label="Copy and share"><div class="sheet"><h2>${esc(M.title||'Summary for payroll')}</h2><p class="mute">${esc(M.intro||'Copy this into an email, message or your payroll software.')}</p><textarea id="share-t" readonly rows="10" style="font-size:15px">${esc(M.text)}</textarea><div class="stack" style="margin-top:12px"><button class="btn" data-a="copytext">Copy</button>${navigator.share?'<button class="btn alt" data-a="sharetext">Share…</button>':''}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vLicModal(){const d=S.docs.find(x=>x.id===M.lic);if(!d)return'';const st=licStatus(d);
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Licence"><div class="sheet"><h2>${esc(d.title)}</h2><p class="mute">${esc(licOwner(d))}${d.num?'<br>'+esc(d.num):''}<br>${st.line.charAt(0).toUpperCase()+st.line.slice(1)}</p>
@@ -671,32 +800,63 @@ function vSuppModal(){const q=S.supps.find(x=>x.id===M.supp);if(!q)return'';cons
 <div class="stack">${link}<button class="btn alt" data-a="editsupp" data-id="${q.id}">Edit</button><button class="btn warn" data-a="delsupp" data-id="${q.id}">Delete supplier</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vDelItemModal(){const i=S.items.find(x=>x.id===M.delitem);if(!i)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete item"><div class="sheet"><h2>Delete ${esc(i.name)}?</h2><p class="mute">Its history is deleted too. This cannot be undone.</p><div class="stack"><button class="btn warn" data-a="delitem" data-id="${i.id}">Delete item</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
-function vModal(){if(!M)return'';if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
+function vModal(){if(!M)return'';if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
   const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':''}Let me know if you have any questions. Thanks, ${S.profile.name}`;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Send a reminder"><div class="sheet"><h2>Send a friendly reminder</h2><p class="mute">To ${esc(c.name)} · ${esc(c.contact)}</p>
 <div class="doc" style="margin-bottom:14px">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
+const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,invedit:()=>IE,custedit:()=>CU};
+const PARENT={wiz:'owed',exp:'money',shift:'team',tsedit:'sheets',leaveadd:'leave',licadd:'lic',wages:'sheets',itemadd:'stock',move:'stock',suppadd:'supp',people:'more',biz:'more',invedit:'owed',custedit:'cust'};
+let lastRendered='',lastSt='';
 function render(){
-  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSoon}[v];
+  if(!S&&!['welcome','setup'].includes(R.view))R={view:'welcome'};
+  if(NEED[R.view]&&!NEED[R.view]())R={view:PARENT[R.view]};
+  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSettings,biz:vBiz,backup:vBackup,invedit:vInvEdit,cust:vCust,custedit:vCustEdit}[v];
   document.getElementById('app').innerHTML=V()+vModal();
-  window.scrollTo(0,0);
+  const key=JSON.stringify(R);if(key!==lastRendered)window.scrollTo(0,0);lastRendered=key;
+  const sh=document.querySelector('.modal .sheet');if(sh){const f=sh.querySelector('button,a[href],input,textarea');if(f)f.focus({preventScroll:true})}
 }
-function go(v,extra){R={view:v,...extra};render()}
-function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+function go(v,extra){R={view:v,...extra};const st=JSON.stringify(R);if(st!==lastSt){try{history.pushState(R,'')}catch(e){}lastSt=st}render()}
+function showToast(html,ms){const e=document.getElementById('toast');e.innerHTML=html;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)}
+function toast(t){showToast(esc(t),2600)}
+/* Undo: a snapshot of the data is kept for 8 seconds after anything that deletes or changes records */
+let undoSnap=null,undoTimer=null,pendingPhotos=[];
+const snapS=()=>JSON.stringify(S);
+function commitUndo(){clearTimeout(undoTimer);undoSnap=null;pendingPhotos.forEach(k=>DB.del(k).catch(()=>{}));pendingPhotos=[]}
+function showUndo(label,snap,photos){commitUndo();undoSnap=snap;pendingPhotos=photos||[];showToast(esc(label)+' <button class="tbtn" data-a="undo">Undo</button>',8000);undoTimer=setTimeout(commitUndo,8200)}
 
 /* ---------- Actions ---------- */
 const A={
-  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();go(e.v)},
+  undo:()=>{if(!undoSnap)return;S=JSON.parse(undoSnap);normalize();clearTimeout(undoTimer);undoSnap=null;pendingPhotos=[];save();M=null;showToast('Undone',2000);render()},
+  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();if(e.v==='biz')BZ={name:S.profile.name,abn:S.profile.abn||'',gst:!!S.profile.gst,pay:S.profile.pay||'',abnOk:false,err:null};if(e.v==='backup')BKERR='';go(e.v)},
   type:e=>{F={name:'',abn:'',pay:'',gst:true,type:e.t};go('setup')},
   fgst:e=>{F.gst=e.v==='1';F.err=null;render()},
   demo:()=>{seed();go('today');toast('Sample data loaded')},
   demostaff:()=>{seedStaff();go('today');toast('Sample data loaded')},
+  hidestart:()=>{S.hideStart=true;save();render()},
+  startown:()=>{localStorage.removeItem(KEY);DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
+  askreset:()=>{M={reset:true};render()},
+  doreset:()=>{localStorage.removeItem(KEY);DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
+  bgst:e=>{BZ.gst=e.v==='1';BZ.err=null;render()},
+  savebiz:()=>{
+    if(!BZ.name.trim())return BZ.err='Please enter your business name.',render();
+    const ae=abnCheck(BZ);if(ae)return BZ.err=ae,render();
+    const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim()});save();showUndo('Business details saved',before);go('more')},
+  backup:async()=>{
+    const json=await makeBackup(),name='easybiz-backup-'+today()+'.json',file=new File([json],name,{type:'application/json'});
+    const mark=()=>{S.lastBackup=today();save();toast('Backup saved');if(R.view==='backup'||R.view==='more'||R.view==='today')render()};
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'EasyBiz backup'});mark();return}catch(e){if(e&&e.name==='AbortError')return}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);mark()},
+  dorestore:async()=>{
+    const b=M.restore.raw,before=snapS();
+    try{for(const [k,v] of Object.entries(b.photos||{}))await DB.put(k,v)}catch(e){}
+    S=b.data;normalize();save();M=null;go('today');showUndo('Backup restored',before)},
   settype:()=>{S.profile.type=S.profile.type==='staff'?'solo':'staff';save();toast(S.profile.type==='staff'?'Team tab added':'Team tab hidden');go('more')},
   finish:()=>{
     if(!F.name.trim()){F.err='Please enter your business name.';return render()}
-    if(F.abn&&F.abn.replace(/\s/g,'').length!==11){F.err='An '+REGION.idLabel+' has 11 digits. Leave it blank if you do not have it handy.';return render()}
-    S={profile:{type:F.type,name:F.name.trim(),abn:F.abn.trim(),pay:F.pay.trim(),gst:F.gst},nextNo:1001,customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[],docs:[],items:[],supps:[],moves:[]};save();go('today')},
+    const ae=abnCheck(F);if(ae){F.err=ae;return render()}
+    S={profile:{type:F.type,name:F.name.trim(),abn:abnFmt(F.abn),pay:F.pay.trim(),gst:F.gst},nextNo:1001,created:today(),customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[],docs:[],items:[],supps:[],moves:[]};save();go('today')},
   new:()=>{D={step:1,cust:null,desc:'',amt:'',mode:'add',days:14,addNew:!S.customers.length};go('wiz')},
   addc:()=>{D.addNew=true;render()},
   pickc:e=>{D.cust=e.id;D.step=2;D.err=null;render()},
@@ -713,10 +873,33 @@ const A={
     D.step=3;D.err=null;render()},
   send:e=>{const i=draftInv();S.invoices.push(i);S.nextNo++;save();go('sent',{id:i.no,how:e.m})},
   open:e=>go('inv',{id:+e.id}),
-  paid:e=>{const i=S.invoices.find(x=>x.no===+e.id);i.paidOn=today();save();toast('Marked as paid. Nice one!');go(R.view==='inv'?'inv':R.view,R.view==='inv'?{id:i.no}:{})},
+  paid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.paidOn=today();save();showUndo('Marked as paid',before);go(R.view==='inv'?'inv':R.view,R.view==='inv'?{id:i.no}:{})},
+  askunpaid:e=>{M={unpaid:+e.id};render()},
+  dounpaid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();delete i.paidOn;M=null;save();showUndo('Marked as not paid',before);render()},
+  editinv:e=>{const i=S.invoices.find(x=>x.no===+e.id);IE={no:i.no,cust:i.cust,desc:i.desc,amt:(i.amt/100).toFixed(2),mode:i.mode==='none'?'add':i.mode,issued:i.issued,due:i.due,paidOn:i.paidOn||'',err:null};go('invedit',{id:i.no})},
+  ieback:()=>go('inv',{id:IE.no}),
+  iecust:e=>{IE.cust=e.id;IE.err=null;render()},
+  iemode:e=>{IE.mode=e.v;IE.err=null;render()},
+  saveinv:()=>{const i=S.invoices.find(x=>x.no===IE.no),amt=parseCents(IE.amt),paid=i.paidOn!==undefined;
+    if(!IE.desc.trim())return IE.err='Please say what the invoice is for.',render();
+    if(!amt)return IE.err='Please enter an amount, like 250 or 250.50.',render();
+    if(!IE.issued||!IE.due)return IE.err='Please set the invoice date and the due date.',render();
+    if(IE.due<IE.issued)return IE.err='The due date is before the invoice date.',render();
+    if(paid&&(!IE.paidOn||IE.paidOn>today()))return IE.err=IE.paidOn?'The paid date is in the future.':'Please set the date it was paid.',render();
+    if(paid&&IE.paidOn<IE.issued)return IE.err='The paid date is before the invoice date.',render();
+    const before=snapS();Object.assign(i,{cust:IE.cust,desc:IE.desc.trim(),amt,mode:(i.biz||S.profile).gst?IE.mode:'none',issued:IE.issued,due:IE.due});if(paid)i.paidOn=IE.paidOn;
+    save();showUndo('Invoice updated',before);go('inv',{id:i.no})},
+  askdelinv:e=>{M={delinv:+e.id};render()},
+  dodelinv:e=>{const before=snapS();S.invoices=S.invoices.filter(x=>x.no!==+e.id);M=null;save();showUndo('Invoice deleted',before);go('owed')},
+  opencust:e=>{M={cust:e.id};render()},
+  editcust:e=>{const c=S.customers.find(x=>x.id===e.id);M=null;CU={id:c.id,name:c.name,contact:c.contact||'',err:null};go('custedit')},
+  custback:()=>go('cust'),
+  savecust:()=>{if(!CU.name.trim())return CU.err='Please enter a name.',render();if(!CU.contact.trim())return CU.err='Please add a mobile number or email.',render();
+    const before=snapS(),c=S.customers.find(x=>x.id===CU.id);c.name=CU.name.trim();c.contact=CU.contact.trim();save();showUndo('Customer updated',before);go('cust')},
+  delcust:e=>{const before=snapS();S.customers=S.customers.filter(x=>x.id!==e.id);M=null;save();showUndo('Customer deleted',before);render()},
   remind:e=>{M={id:+e.id};render()},
   closem:()=>{M=null;render()},
-  doremind:e=>{const i=S.invoices.find(x=>x.no===+e.id);i.reminders.push(today());save();M=null;render();toast('Reminder sent to '+cust(i.cust).name+' (prototype: not really sent)')},
+  doremind:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.reminders.push(today());save();M=null;render();showUndo('Reminder sent to '+cust(i.cust).name+' (prototype: not really sent)',before)},
   mm:e=>{R.last=e.v==='1';render()},
   newexp:()=>{E={desc:'',amt:'',cat:'Other',when:'today',date:today(),gst:true};go('exp')},
   ecat:e=>{E.cat=e.v;E.err=null;render()},
@@ -728,14 +911,16 @@ const A={
     const date=E.when==='today'?today():E.when==='yest'?addDays(today(),-1):E.date;
     if(!date)return E.err='Please pick the day.',render();
     if(date>today())return E.err='That day is in the future.',render();
-    const id='e'+Date.now();let rc=false;
+    const editing=!!E.id,old=editing&&S.expenses.find(x=>x.id===E.id),id=E.id||'e'+Date.now(),before=snapS();let rc=false;
     if(E.photo){try{await DB.put(id,E.photo);rc=true}catch(err){}}
-    S.expenses.push({id,desc:E.desc.trim(),amt:parseCents(E.amt),cat:E.cat,date,gst:S.profile.gst&&E.gst,receipt:rc});save();
-    toast(E.photo&&!rc?'Saved, but this device would not keep the photo':rc?'Expense and photo saved':'Expense saved');go('money')},
+    const rec={id,desc:E.desc.trim(),amt:parseCents(E.amt),cat:E.cat,date,gst:S.profile.gst?E.gst:(old?!!old.gst:false),receipt:rc};if(old&&old.wk)rec.wk=old.wk;
+    if(editing){const i=S.expenses.findIndex(x=>x.id===id);S.expenses[i]=rec}else S.expenses.push(rec);save();
+    showUndo(E.photo&&!rc?'Saved, but this device would not keep the photo':editing?'Expense updated':rc?'Expense and photo saved':'Expense saved',before,editing&&E.hadPhoto&&!E.photo?[id]:[]);go('money')},
   pick:e=>{const i=document.getElementById(e.v);if(i)i.click()},
   rmphoto:()=>{E.photo=null;render()},
   openexp:async e=>{M={exp:e.id};const x=S.expenses.find(q=>q.id===e.id);if(x&&x.receipt){render();try{M.img=await DB.get(e.id)}catch(err){}M.loaded=true}render()},
-  delexp:async e=>{S.expenses=S.expenses.filter(x=>x.id!==e.id);save();try{await DB.del(e.id)}catch(err){}M=null;toast('Expense deleted');render()},
+  editexp:async e=>{const x=S.expenses.find(q=>q.id===e.id);M=null;E={id:x.id,desc:x.desc,amt:(x.amt/100).toFixed(2),cat:x.cat,when:'date',date:x.date,gst:x.gst!==false,photo:null,hadPhoto:!!x.receipt,err:null};go('exp');if(x.receipt){try{E.photo=await DB.get(x.id)}catch(err){}render()}},
+  delexp:e=>{const before=snapS(),x=S.expenses.find(q=>q.id===e.id);S.expenses=S.expenses.filter(q=>q.id!==e.id);save();M=null;showUndo('Expense deleted',before,x&&x.receipt?[e.id]:[]);render()},
   wk:e=>{R.week=addDays(R.week||weekStart(today()),+e.v);render()},
   tback:()=>go(SH&&SH.worked?'sheets':'team',{week:R.week}),
   newshift:e=>{if(!S.staff.length)return A.nav({v:'people'});SH={staff:S.staff.length===1?S.staff[0].id:null,date:e.d||today(),start:'09:00',end:'17:00',brk:30,err:null};go('shift',{week:R.week})},
@@ -749,11 +934,17 @@ const A={
     if(c.dur===0)return SH.err='Start and finish cannot be the same time.',render();
     if(c.paid<=0)return SH.err='The break is as long as the shift or longer.',render();
     if(SH.worked&&SH.date>today())return SH.err='Worked hours cannot be in the future.',render();
-    S.shifts.push({id:'s'+Date.now(),staff:SH.staff,date:SH.date,start:SH.start,end:SH.end,brk:SH.brk,...(SH.worked?{ok:true,extra:true}:{})});save();toast(SH.worked?'Hours saved':'Shift saved');go(SH.worked?'sheets':'team',{week:weekStart(SH.date)})},
+    const before=snapS();let msg;
+    if(SH.id){const x=S.shifts.find(q=>q.id===SH.id),changed=x.start!==SH.start||x.end!==SH.end||(x.brk||0)!==SH.brk;
+      Object.assign(x,{staff:SH.staff,date:SH.date,start:SH.start,end:SH.end,brk:SH.brk});
+      if(changed&&!x.extra&&x.ok&&!x.act){x.ok=false;msg='Shift updated. Its hours need confirming again.'}else msg=x.extra?'Hours updated':'Shift updated'}
+    else{S.shifts.push({id:'s'+Date.now(),staff:SH.staff,date:SH.date,start:SH.start,end:SH.end,brk:SH.brk,...(SH.worked?{ok:true,extra:true}:{})});msg=SH.worked?'Hours saved':'Shift saved'}
+    save();showUndo(msg,before);go(SH.worked?'sheets':'team',{week:weekStart(SH.date)})},
   openshift:e=>{M={shift:e.id};render()},
-  delshift:e=>{S.shifts=S.shifts.filter(x=>x.id!==e.id);save();M=null;toast('Shift deleted');render()},
+  editshift:e=>{const x=S.shifts.find(q=>q.id===e.id);M=null;SH={id:x.id,staff:x.staff,date:x.date,start:x.start,end:x.end,brk:x.brk||0,err:null,worked:!!x.extra,extra:!!x.extra};go('shift',{week:weekStart(x.date)})},
+  delshift:e=>{const before=snapS();S.shifts=S.shifts.filter(x=>x.id!==e.id);save();M=null;showUndo('Shift deleted',before);render()},
   openperson:e=>{M={person:e.id};render()},
-  delperson:e=>{S.staff=S.staff.filter(x=>x.id!==e.id);S.shifts=S.shifts.filter(x=>x.staff!==e.id);S.leave=S.leave.filter(x=>x.staff!==e.id);S.docs=S.docs.filter(x=>x.owner!==e.id);save();M=null;toast('Person removed');render()},
+  delperson:e=>{const before=snapS(),ph=S.docs.filter(d=>d.owner===e.id&&d.photo).map(d=>'d'+d.id);S.staff=S.staff.filter(x=>x.id!==e.id);S.shifts=S.shifts.filter(x=>x.staff!==e.id);S.leave=S.leave.filter(x=>x.staff!==e.id);S.docs=S.docs.filter(x=>x.owner!==e.id);save();M=null;showUndo('Person removed',before,ph);render()},
   newlic:()=>{CD={owner:'biz',type:REGION.docTypes.business[0],title:'',num:'',expiry:'',noexp:false,remind:30,photo:null,err:null};go('licadd',{week:R.week})},
   licback:()=>go('lic',{week:R.week}),
   licowner:e=>{CD.owner=e.id;const t=e.id==='biz'?REGION.docTypes.business:REGION.docTypes.person;if(!t.includes(CD.type))CD.type=t[0];CD.err=null;render()},
@@ -772,7 +963,7 @@ const A={
     toast(CD.photo&&!ph?'Saved, but this device would not keep the photo':'Saved');go('lic',{week:R.week})},
   openlic:async e=>{M={lic:e.id};const d=S.docs.find(x=>x.id===e.id);if(d&&d.photo){render();try{M.img=await DB.get('d'+e.id)}catch(err){}M.loaded=true}render()},
   editlic:async e=>{const d=S.docs.find(x=>x.id===e.id);M=null;CD={id:d.id,owner:d.owner,type:d.type,title:d.type==='Other'?d.title:'',num:d.num||'',expiry:d.expiry||'',noexp:!d.expiry,remind:d.remind||30,photo:null,hadPhoto:!!d.photo,err:null};go('licadd',{week:R.week});if(d.photo){try{CD.photo=await DB.get('d'+d.id)}catch(err){}render()}},
-  dellic:async e=>{S.docs=S.docs.filter(x=>x.id!==e.id);save();try{await DB.del('d'+e.id)}catch(err){}M=null;toast('Deleted');render()},
+  dellic:e=>{const before=snapS(),d=S.docs.find(x=>x.id===e.id);S.docs=S.docs.filter(x=>x.id!==e.id);save();M=null;showUndo('Deleted',before,d&&d.photo?['d'+e.id]:[]);render()},
   wagesopen:()=>{const ws=R.week||weekStart(today()),T=tsStats(ws),ex=wagesExp(ws),sx=superExp(ws),d=addDays(ws,6),date=ex?ex.date:(d>today()?today():d);
     WG={ws,id:ex&&ex.id,supId:sx&&sx.id,est:T.cost,pending:T.pending,mins:T.mins,amt:((ex?ex.amt:T.cost)/100).toFixed(2),date,
       sup:sx?(sx.amt/100).toFixed(2):(!ex&&T.cost>0?(Math.round(T.cost*REGION.super.rate)/100).toFixed(2):''),supDate:sx?sx.date:date,err:null};go('wages',{week:ws})},
@@ -792,7 +983,7 @@ const A={
       if(si>=0)S.expenses[si]=sp;else S.expenses.push(sp)}
     else if(WG.supId)S.expenses=S.expenses.filter(x=>x.id!==WG.supId);
     save();toast(WG.id?'My money updated':(sup?'Wages and super added to My money':'Wages added to My money'));go('sheets',{week:WG.ws})},
-  wagesremove:()=>{S.expenses=S.expenses.filter(x=>!(x.wk===WG.ws&&(x.cat==='Wages'||x.cat==='Super')));save();toast('Removed from My money');go('sheets',{week:WG.ws})},
+  wagesremove:()=>{const before=snapS();S.expenses=S.expenses.filter(x=>!(x.wk===WG.ws&&(x.cat==='Wages'||x.cat==='Super')));save();showUndo('Removed from My money',before);go('sheets',{week:WG.ws})},
   snav:e=>go(e.v),
   newitem:()=>{IT={name:'',unit:'each',qty:'',low:'',order:'',cost:'',supp:'',err:null};go('itemadd')},
   iunit:e=>{IT.unit=e.v;IT.err=null;render()},
@@ -810,8 +1001,8 @@ const A={
   openitem:e=>go('item',{id:e.id}),
   edititem:e=>{const i=S.items.find(x=>x.id===e.id);IT={id:i.id,name:i.name,unit:i.unit,qty:fq(i.qty),low:i.low?fq(i.low):'',order:i.order?fq(i.order):'',cost:i.cost?(i.cost/100).toFixed(2):'',supp:i.supp||'',err:null};go('itemadd',{id:i.id})},
   askdelitem:e=>{M={delitem:e.id};render()},
-  delitem:e=>{S.items=S.items.filter(x=>x.id!==e.id);S.moves=S.moves.filter(m=>m.item!==e.id);save();M=null;toast('Item deleted');go('stock')},
-  unorder:e=>{S.items.find(x=>x.id===e.id).ordered='';save();render()},
+  delitem:e=>{const before=snapS();S.items=S.items.filter(x=>x.id!==e.id);S.moves=S.moves.filter(m=>m.item!==e.id);save();M=null;showUndo('Item deleted',before);go('stock')},
+  unorder:e=>{const before=snapS();S.items.find(x=>x.id===e.id).ordered='';save();showUndo('Marked as not ordered',before);render()},
   move:e=>{const i=S.items.find(x=>x.id===e.id);MV={item:i.id,type:e.t,qty:e.t==='count'?fq(i.qty):'1',cost:'',gst:true,err:null};go('move',{id:i.id})},
   mvback:()=>go('item',{id:MV.item}),
   mvgst:e=>{MV.gst=e.v==='1';render()},
@@ -819,22 +1010,25 @@ const A={
   mvsave:()=>{
     const i=S.items.find(x=>x.id===MV.item),n=Number(String(MV.qty).trim()),t=MV.type;
     if(!isFinite(n)||String(MV.qty).trim()===''||n<0||(t!=='count'&&n===0))return MV.err=t==='count'?'Please enter how many there are now, like 8 or 2.5.':'Please enter a number above zero, like 3 or 2.5.',render();
-    if(t==='out'&&n>i.qty+1e-9)return MV.err='That is more than the '+fq(i.qty)+' you have. If the count is wrong, use Count to fix it.',render();
+    if(t==='out'&&n>i.qty+1e-9)return MV.err='That is more than the '+fq(i.qty)+' you have. If the number is wrong, use Recount to fix it.',render();
     const cb=String(MV.cost||'').trim(),cents=cb?parseCents(MV.cost):0;if(t==='in'&&cb&&!cents)return MV.err='The cost must be an amount like 45 or 45.50.',render();
-    const before=i.qty;
+    const before=i.qty,snap0=snapS();let eid='';
     if(t==='out')i.qty=Math.round((i.qty-n)*100)/100;else if(t==='in')i.qty=Math.round((i.qty+n)*100)/100;else i.qty=Math.round(n*100)/100;
-    if(t==='in'){i.ordered='';if(cents){i.cost=Math.round(cents/n);S.expenses.push({id:'e'+Date.now(),desc:'Stock: '+i.name,amt:cents,cat:'Supplies',date:today(),gst:S.profile.gst&&MV.gst,receipt:false})}}
-    S.moves.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),item:i.id,type:t,qty:n,delta:Math.round((i.qty-before)*100)/100,date:today()});
-    save();toast(t==='in'&&cents?'Saved, and added to My money':'Saved');go('item',{id:i.id})},
+    if(t==='in'){i.ordered='';if(cents){i.cost=Math.round(cents/n);eid='e'+Date.now();S.expenses.push({id:eid,desc:'Stock: '+i.name,amt:cents,cat:'Supplies',date:today(),gst:S.profile.gst&&MV.gst,receipt:false})}}
+    S.moves.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),item:i.id,type:t,qty:n,delta:Math.round((i.qty-before)*100)/100,date:today(),exp:eid});
+    save();showUndo(t==='in'&&cents?'Saved, and added to My money':'Saved',snap0);go('item',{id:i.id})},
+  qstep:e=>{const i=S.items.find(x=>x.id===e.id),d=+e.v,before=snapS();if(d<0&&i.qty<=0)return toast('There is none left to use');
+    const b=i.qty;i.qty=Math.max(0,Math.round((i.qty+d)*100)/100);if(d>0)i.ordered='';S.moves.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),item:i.id,type:d>0?'in':'out',qty:1,delta:Math.round((i.qty-b)*100)/100,date:today()});save();showUndo(i.name+': '+fq(i.qty)+' left',before);render()},
+  undomove:e=>{const i=S.items.find(x=>x.id===e.id),ms=S.moves.filter(m=>m.item===i.id).sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id)),m=ms[0];if(!m)return;const before=snapS();i.qty=Math.max(0,Math.round((i.qty-m.delta)*100)/100);S.moves=S.moves.filter(x=>x.id!==m.id);if(m.exp)S.expenses=S.expenses.filter(x=>x.id!==m.exp);save();showUndo('Last change undone'+(m.exp?', and its expense removed':''),before);render()},
   ordertext:e=>{const nm=e.id==='none'?'':suppName(e.id);M={share:true,title:'Order message',intro:nm?'Copy this and send it to '+nm+'.':'Copy this order list.',text:orderText(e.id)};render()},
-  ordermark:e=>{let n=0;S.items.forEach(i=>{if(needsOrder(i)&&(i.supp&&suppName(i.supp)?i.supp:'none')===e.id){i.ordered=today();n++}});save();toast(n+(n===1?' item':' items')+' marked as ordered');render()},
+  ordermark:e=>{const before=snapS();let n=0;S.items.forEach(i=>{if(needsOrder(i)&&(i.supp&&suppName(i.supp)?i.supp:'none')===e.id){i.ordered=today();n++}});save();showUndo(n+(n===1?' item':' items')+' marked as ordered',before);render()},
   newsupp:()=>{SP={name:'',contact:'',note:'',err:null};go('suppadd')},
   opensupp:e=>{M={supp:e.id};render()},
   editsupp:e=>{const q=S.supps.find(x=>x.id===e.id);M=null;SP={id:q.id,name:q.name,contact:q.contact||'',note:q.note||'',err:null};go('suppadd')},
   savesupp:()=>{if(!SP.name.trim())return SP.err='Please enter the supplier name.',render();
     const rec={name:SP.name.trim(),contact:SP.contact.trim(),note:SP.note.trim()};
     if(SP.id)Object.assign(S.supps.find(x=>x.id===SP.id),rec);else S.supps.push({id:'u'+Date.now(),...rec});save();toast('Supplier saved');go('supp')},
-  delsupp:e=>{S.supps=S.supps.filter(x=>x.id!==e.id);S.items.forEach(i=>{if(i.supp===e.id)i.supp=''});save();M=null;toast('Supplier deleted');render()},
+  delsupp:e=>{const before=snapS();S.supps=S.supps.filter(x=>x.id!==e.id);S.items.forEach(i=>{if(i.supp===e.id)i.supp=''});save();M=null;showUndo('Supplier deleted',before);render()},
   tnav:e=>go(e.v,{week:R.week}),
   tsopen:e=>{const x=S.shifts.find(q=>q.id===e.id),w=workedOf(x);TS={id:x.id,start:w.start,end:w.end,brk:w.brk||0,err:null};go('tsedit',{week:R.week})},
   tsback:()=>go('sheets',{week:R.week}),
@@ -846,7 +1040,7 @@ const A={
     if(c.paid<=0)return TS.err='The break is as long as the shift or longer.',render();
     x.ok=true;if(!x.extra&&TS.start===x.start&&TS.end===x.end&&TS.brk===(x.brk||0))delete x.act;else if(x.extra){x.start=TS.start;x.end=TS.end;x.brk=TS.brk;delete x.act}else x.act={start:TS.start,end:TS.end,brk:TS.brk};
     save();toast('Hours saved');go('sheets',{week:R.week})},
-  tsall:()=>{const ws=R.week||weekStart(today());let n=0;tsStats(ws).list.forEach(x=>{if(!x.ok){x.ok=true;n++}});save();toast(n+(n===1?' shift':' shifts')+' confirmed');render()},
+  tsall:()=>{const before=snapS(),ws=R.week||weekStart(today());let n=0;tsStats(ws).list.forEach(x=>{if(!x.ok){x.ok=true;n++}});save();showUndo(n+(n===1?' shift':' shifts')+' confirmed',before);render()},
   tsadd:()=>{if(!S.staff.length)return A.nav({v:'people'});SH={staff:S.staff.length===1?S.staff[0].id:null,date:today(),start:'09:00',end:'17:00',brk:30,err:null,worked:true};go('shift',{week:R.week})},
   tsshare:()=>{M={share:true,text:tsText(R.week||weekStart(today()))};render()},
   copytext:()=>{const t=document.getElementById('share-t');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(M.text).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
@@ -860,9 +1054,12 @@ const A={
     if(!LV.from||!LV.to)return LV.err='Please pick the first and last day.',render();
     if(LV.to<LV.from)return LV.err='The last day is before the first day.',render();
     const h=parseFloat(LV.hours);if(!(h>0))return LV.err='Please enter the hours of leave, like 7.6 or 38.',render();
-    S.leave.push({id:'l'+Date.now(),staff:LV.staff,type:LV.type,from:LV.from,to:LV.to,hours:Math.round(h*100)/100});save();toast('Leave saved');go('leave',{week:R.week})},
+    const before=snapS(),rec={staff:LV.staff,type:LV.type,from:LV.from,to:LV.to,hours:Math.round(h*100)/100};
+    if(LV.id)Object.assign(S.leave.find(x=>x.id===LV.id),rec);else S.leave.push({id:'l'+Date.now(),...rec});
+    save();showUndo(LV.id?'Leave updated':'Leave saved',before);go('leave',{week:R.week})},
   openleave:e=>{M={leave:e.id};render()},
-  dellv:e=>{S.leave=S.leave.filter(x=>x.id!==e.id);save();M=null;toast('Leave deleted');render()},
+  editleave:e=>{const l=S.leave.find(x=>x.id===e.id);M=null;LV={id:l.id,staff:l.staff,type:l.type,from:l.from,to:l.to,hours:String(l.hours),edited:true,err:null};go('leaveadd',{week:R.week})},
+  dellv:e=>{const before=snapS();S.leave=S.leave.filter(x=>x.id!==e.id);save();M=null;showUndo('Leave deleted',before);render()},
   pemp:e=>{PD.emp=e.v;PD.err=null;if(e.v==='full'&&!String(PD.hrs).trim())PD.hrs=String(REGION.leave.fullTimeHours);if(e.v==='part'&&PD.hrs===String(REGION.leave.fullTimeHours)&&!PD.id)PD.hrs='';render()},
   pfive:e=>{PD.five=e.v==='1';render()},
   editperson:e=>{const q=person(e.id);M=null;PD={id:q.id,name:q.name,rate:(q.rate/100).toFixed(2),emp:q.emp||'casual',hrs:q.hrs?String(q.hrs):'',start:q.start||today(),adjA:q.adjA?String(q.adjA):'',adjP:q.adjP?String(q.adjP):'',five:(q.annualWeeks||4)===5,err:null};render();window.scrollTo(0,document.body.scrollHeight)},
@@ -879,31 +1076,54 @@ const A={
     if(PD.id){Object.assign(person(PD.id),f);toast('Changes saved')}else{S.staff.push({id:'p'+Date.now(),...f});toast(f.name+' added')}
     save();PD=blankPerson();render()},
   copywk:()=>{M={copy:true};render()},
-  docopy:()=>{const ws=R.week||weekStart(today());let n=0;
+  docopy:()=>{const before=snapS(),ws=R.week||weekStart(today());let n=0;
     weekStats(ws).list.forEach(x=>{const nd=addDays(x.date,7);if(!S.shifts.some(o=>o.staff===x.staff&&o.date===nd&&o.start===x.start&&o.end===x.end)){S.shifts.push({...x,id:'s'+Date.now()+Math.random().toString(36).slice(2,6),date:nd});n++}});
-    save();M=null;toast(n+(n===1?' shift':' shifts')+' copied to next week');go('team',{week:addDays(ws,7)})},
-  reset:()=>{if(confirm('Delete everything and start again?')){localStorage.removeItem(KEY);DB.clear().catch(()=>{});S=null;go('welcome')}}
+    save();M=null;showUndo(n+(n===1?' shift':' shifts')+' copied to next week',before);go('team',{week:addDays(ws,7)})},
+  reset:()=>{M={reset:true};render()}
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const d={...b.dataset};(A[d.a]||(()=>{}))(d)});
 document.addEventListener('input',ev=>{
-  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');const dr=({F,D,E,SH,PD,TS,LV,CD,WG,IT,MV,SP})[o];dr[k]=ev.target.value;if(dr.err){dr.err=null;const er=document.querySelector('main .err');if(er)er.remove()}
+  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');const dr=({F,D,E,SH,PD,TS,LV,CD,WG,IT,MV,SP,BZ,IE,CU})[o];dr[k]=ev.target.value;if(k==='abn')dr.abnOk=false;if(dr.err){dr.err=null;const er=document.querySelector('main .err');if(er)er.remove()}
   if(ev.target.dataset.live==='ts'){const l=document.getElementById('tlive'),x=S.shifts.find(q=>q.id===TS.id);if(l&&x)l.innerHTML=tsPreview(x)}
   if(ev.target.dataset.live==='leave'){
     if(ev.target.id==='l-hours')LV.edited=true;
     else if(!LV.edited&&LV.from&&LV.to&&LV.to>=LV.from){LV.hours=autoHours();const h=document.getElementById('l-hours');if(h)h.value=LV.hours}
     const l=document.getElementById('llive');if(l)l.innerHTML=leavePreview()}
   if(ev.target.dataset.live==='shift'){const l=document.getElementById('slive');if(l)l.innerHTML=shiftPreview()}
+  if(ev.target.dataset.live==='ie'){const i=S.invoices.find(x=>x.no===IE.no),b=i.biz||S.profile,t=calc(parseCents(IE.amt),b.gst?IE.mode:'none'),l=document.getElementById('ielive');l.innerHTML=parseCents(IE.amt)?`Customer pays <b>${money(t.total)}</b>${b.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}
   if(ev.target.dataset.live==='inv'){const t=calc(parseCents(D.amt),S.profile.gst?D.mode:'none'),l=document.getElementById('live');
     l.innerHTML=parseCents(D.amt)?`Customer pays <b>${money(t.total)}</b>${S.profile.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}
 });
+window.addEventListener('popstate',ev=>{
+  if(M){M=null;try{history.pushState(R,'')}catch(e){}render();return}
+  const st=ev.state;if(st&&st.view){R=st;lastSt=JSON.stringify(R);render()}
+});
+document.addEventListener('keydown',ev=>{
+  if(!M)return;
+  if(ev.key==='Escape'){M=null;render();return}
+  if(ev.key==='Tab'){const sh=document.querySelector('.modal .sheet');if(!sh)return;
+    const f=[...sh.querySelectorAll('button,a[href],input,textarea,select')].filter(e=>!e.disabled&&e.offsetParent!==null);if(!f.length)return;
+    const first=f[0],last=f[f.length-1];
+    if(!sh.contains(document.activeElement)){ev.preventDefault();first.focus()}
+    else if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();last.focus()}
+    else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}}
+});
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d&&d.dataset&&d.dataset.d==='adj'&&PD)PD.adjOpen=d.open},true);
 document.addEventListener('change',async ev=>{
+  if(ev.target.dataset.restore){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
+    try{const b=JSON.parse(await f.text()),err=checkBackup(b);if(err){BKERR=err;return render()}BKERR='';M={restore:{raw:b,sum:backupSummary(b)}};render()}
+    catch(e){BKERR='That file could not be read. Is it an EasyBiz backup?';render()}
+    return}
   if(!ev.target.dataset.file)return;const f=ev.target.files&&ev.target.files[0];if(!f)return;
   const tgt=ev.target.dataset.file==='C'?CD:E;
   if(!/^image\//.test(f.type)){tgt.err='Please choose a photo.';return render()}
   try{tgt.photo=await shrink(f);tgt.err=null}catch(err){tgt.err='Sorry, we could not read that photo. Please try another.'}
   render();
 });
+try{history.replaceState(R,'')}catch(e){}
+lastSt=JSON.stringify(R);
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if(S&&window.indexedDB)DB.keys().then(keys=>{const used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);keys.forEach(k=>{if(!used.has(k))DB.del(k).catch(()=>{})})}).catch(()=>{});
 render();
 </script>
 </body>
