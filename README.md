@@ -5,9 +5,13 @@ Plans and a clickable prototype for a simple small-business app (Australia first
 ## Try the prototype
 **[Open the prototype](https://fleiggy01-ctrl.github.io/Small-Business-Applications/prototype/)** (works on phone and PC; nothing is really sent and data stays on your device).
 
-Tip: tap "Try it with sample data" for a quick tour.
+Tip: on the first screen, tap "Sample data: just me" or "Sample data: business with staff" for a quick tour.
 
 ## What's here
 - [Clickable prototype](prototype/README.md): the source is `prototype/index.html`.
 - [Product plan](docs/product-plan.md): goals, free and paid tiers, build order and risks.
 - [Spreadsheet review](docs/spreadsheet-review.md): review of the original "Small Business Toolkit" spreadsheets.
+- [First-time user review](docs/first-time-user-review.md) and [what was done about it](docs/review-follow-up.md).
+- [Tester script](docs/tester-script.md): how to run a 25-minute session with a small business owner, with tasks, success checks and what to watch for.
+- [Tester handout](docs/tester-handout.md): a one-page note to send to testers beforehand.
+- [Tester results template](docs/tester-results-template.csv): one row per tester per task.

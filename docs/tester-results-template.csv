@@ -1,0 +1,2 @@
+tester,date,track,device,task,outcome,seconds,detours_or_extra_taps,ease_1_to_7,what_they_said_or_did,change_idea
+T1,2026-01-01,A,"iPhone, Safari",A2,unaided,95,0,6,"EXAMPLE ROW: looked for a button called Bill, then found New invoice. Liked seeing the total.","Rename New invoice? Check with others"
