@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b5c">
+<title>EasyBiz prototype</title>
+<style>
+:root{--g:#0f6b5c;--g2:#e3f2ee;--ink:#1d2a27;--mute:#5d6b67;--line:#dbe3e0;--bg:#f4f7f6;--red:#b3261e;--red2:#fdeceb;--amb:#8a5a00;--amb2:#fff4d9;--r:16px}
+*{box-sizing:border-box}
+html,body{margin:0;background:#dfe6e3;color:var(--ink);font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#shell{max-width:480px;min-height:100vh;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;position:relative}
+@media(min-width:700px){#shell{min-height:calc(100vh - 48px);margin:24px auto;border-radius:28px;box-shadow:0 10px 40px rgba(0,0,0,.18);overflow:hidden}}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px;background:#fff;border-bottom:1px solid var(--line);min-height:64px}
+header h1{font-size:20px;margin:0;flex:1}
+.back{border:0;background:none;font-size:18px;color:var(--g);font-weight:600;min-height:48px;padding:0 8px;cursor:pointer}
+main{flex:1;padding:16px;padding-bottom:96px;overflow-y:auto}
+nav.tabs{position:sticky;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line)}
+nav.tabs button{flex:1;border:0;background:none;padding:10px 4px 12px;font-size:14px;color:var(--mute);min-height:64px;cursor:pointer}
+nav.tabs button b{display:block;font-size:22px;line-height:1.1}
+nav.tabs button.on{color:var(--g);font-weight:700}
+h2{font-size:22px;margin:4px 0 12px}
+h3{font-size:16px;margin:20px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+p{margin:0 0 12px}
+.mute{color:var(--mute);font-size:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.big{font-size:34px;font-weight:700;line-height:1.1}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border-radius:14px;border:2px solid var(--g);background:var(--g);color:#fff;font-size:18px;font-weight:700;cursor:pointer;padding:12px 16px;text-align:center}
+.btn.alt{background:#fff;color:var(--g)}
+.btn.warn{background:var(--red);border-color:var(--red)}
+.btn.small{min-height:48px;width:auto;font-size:16px;padding:8px 16px}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+.stack>*+*{margin-top:12px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
+.pill.over{background:var(--red2);color:var(--red)}.pill.open{background:var(--amb2);color:var(--amb)}.pill.paid{background:var(--g2);color:var(--g)}
+.item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;min-height:64px}
+label{display:block;font-weight:700;margin:16px 0 6px}
+input,textarea{width:100%;font:inherit;padding:14px;border:2px solid var(--line);border-radius:12px;background:#fff;min-height:56px}
+textarea{min-height:88px;resize:vertical}
+.err{color:var(--red);font-weight:600;margin-top:6px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choices.three{grid-template-columns:1fr 1fr 1fr}
+.choice{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 8px;font:inherit;min-height:56px;cursor:pointer;text-align:center}
+.choice.on{border-color:var(--g);background:var(--g2);font-weight:700}
+.steps{display:flex;gap:6px;margin-bottom:16px}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--g)}
+.doc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;font-size:16px}
+.doc h4{margin:0 0 4px;font-size:22px;letter-spacing:.02em}
+.doc table{width:100%;border-collapse:collapse;margin-top:12px}.doc td{padding:6px 0}.doc td:last-child{text-align:right}
+.doc tr.t td{border-top:2px solid var(--ink);font-weight:700;font-size:18px}
+.hero{text-align:center;padding:32px 8px 8px}.hero .logo{font-size:44px}
+.tick{width:84px;height:84px;border-radius:50%;background:var(--g2);color:var(--g);font-size:48px;display:flex;align-items:center;justify-content:center;margin:24px auto 12px}
+.soon{opacity:.75;border-style:dashed}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.modal .sheet{background:#fff;width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:20px;max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d2a27;color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;z-index:20;display:none;max-width:90%}
+.banner{background:var(--amb2);color:var(--amb);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div id="shell"><div id="app"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ---------- Region pack: everything Australia-specific lives here (swap for other countries later) ---------- */
+const REGION={code:'AU',currency:'AUD',locale:'en-AU',taxName:'GST',taxRate:0.10,idLabel:'ABN',taxInvoiceTitle:'Tax invoice',plainInvoiceTitle:'Invoice'};
+
+/* ---------- Small helpers ---------- */
+const KEY='easybiz-proto-v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>(c/100).toLocaleString(REGION.locale,{style:'currency',currency:REGION.currency});
+const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const today=()=>iso(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
+const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const fmtDate=s=>new Date(s+'T12:00:00').toLocaleDateString(REGION.locale,{day:'numeric',month:'short',year:'numeric'});
+const first=n=>String(n).trim().split(/\s+/)[0];
+const parseCents=s=>{const v=parseFloat(String(s).replace(/[$,\s]/g,''));return isFinite(v)&&v>0?Math.round(v*100):0};
+
+/* GST maths in whole cents. mode: add | incl | none */
+function calc(amountCents,mode){
+  if(mode==='add'){const g=Math.round(amountCents*REGION.taxRate);return{sub:amountCents,gst:g,total:amountCents+g}}
+  if(mode==='incl'){const g=Math.round(amountCents/(1+1/REGION.taxRate));return{sub:amountCents-g,gst:g,total:amountCents}}
+  return{sub:amountCents,gst:0,total:amountCents};
+}
+function status(inv){
+  if(inv.paidOn)return{k:'paid',label:'Paid'};
+  const late=daysBetween(inv.due,today());
+  if(late>0)return{k:'over',label:late+(late===1?' day':' days')+' overdue',days:late};
+  const left=-late;return{k:'open',label:left===0?'Due today':'Due in '+left+(left===1?' day':' days')};
+}
+
+/* ---------- Icons (inline SVG so they render on every device) ---------- */
+const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cash:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',dots:'M5 12h.01M12 12h.01M19 12h.01',plus:'M12 5v14M5 12h14',chat:'M4 5h16v11H9l-5 4z',mail:'M3 6h18v12H3zM3 7l9 7 9-7',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'};
+const ic=(n,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;flex:none"><path d="${P[n]}"/></svg>`;
+
+/* ---------- State ---------- */
+let S=JSON.parse(localStorage.getItem(KEY)||'null');
+let R={view:S?'today':'welcome'};   // current screen
+let D=null;                          // invoice draft
+let F={name:'',abn:'',pay:'',gst:true,type:'solo'}; // setup form
+let M=null;                          // modal
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const cust=id=>S.customers.find(c=>c.id===id);
+
+function seed(){
+  const t=today();
+  S={profile:{type:'solo',name:"Sam's Mobile Repairs",abn:'51 824 753 556',pay:'PayID: sam@samsrepairs.example',gst:true},nextNo:1006,
+   customers:[{id:'c1',name:"Mia's Bakery",contact:'0412 345 678'},{id:'c2',name:'Dev Patel',contact:'dev.patel@example.com'},{id:'c3',name:'Northside Strata',contact:'accounts@northside.example'},{id:'c4',name:'Chen Electrical',contact:'0400 111 222'}],
+   invoices:[
+    {no:1001,cust:'c1',desc:'Oven repair and call-out',mode:'add',amt:60000,issued:addDays(t,-26),due:addDays(t,-12),reminders:[]},
+    {no:1002,cust:'c2',desc:'Fridge compressor replacement',mode:'add',amt:30000,issued:addDays(t,-17),due:addDays(t,-3),reminders:[addDays(t,-1)]},
+    {no:1003,cust:'c3',desc:'Quarterly equipment service',mode:'incl',amt:198000,issued:addDays(t,-8),due:addDays(t,6),reminders:[]},
+    {no:1004,cust:'c4',desc:'Switchboard inspection',mode:'add',amt:40000,issued:addDays(t,-12),due:addDays(t,-2),paidOn:addDays(t,-1),reminders:[]},
+    {no:1005,cust:'c1',desc:'Coffee machine descale',mode:'incl',amt:27500,issued:addDays(t,-6),due:addDays(t,8),paidOn:t,reminders:[]}]};
+  save();
+}
+
+/* ---------- Views ---------- */
+const tabs=()=>`<nav class="tabs" aria-label="Main">${[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money'],['more','dots','More']].map(([v,i,l])=>`<button data-a="nav" data-v="${v}" class="${R.view===v||(v==='owed'&&['inv','wiz','sent'].includes(R.view))?'on':''}"><b>${ic(i)}</b>${l}</button>`).join('')}</nav>`;
+const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
+const wrap=(h,m,tab=true)=>h+`<main>${m}</main>`+(tab?tabs():'');
+
+function vWelcome(){return`<main><div class="hero"><div class="logo" style="color:var(--g)">${ic('receipt',56)}</div><h2>Welcome to EasyBiz</h2><p class="mute">Send invoices, get paid and keep on top of your business. No jargon, no spreadsheets.</p></div>
+<h3>What best describes you?</h3><div class="stack">
+<button class="btn" data-a="type" data-t="solo">Just me</button>
+<button class="btn alt" data-a="type" data-t="staff">I have staff</button></div>
+<p class="mute" style="margin-top:28px;text-align:center">Just looking around?</p><button class="btn alt" data-a="demo">Try it with sample data</button>
+<p class="banner" style="margin-top:24px">Prototype for testing. Nothing is really sent, and data stays on this device.</p></main>`}
+
+function vSetup(){return wrap(topbar('About your business','welcome'),`
+<p class="mute">This goes on your invoices. You can change it later.</p>
+<label for="f-name">Business name</label><input id="f-name" data-b="F.name" value="${esc(F.name)}" autocomplete="organization">
+<label for="f-abn">${REGION.idLabel} <span class="mute">(optional for now)</span></label><input id="f-abn" data-b="F.abn" value="${esc(F.abn)}" inputmode="numeric" placeholder="11 digits">
+<label>Are you registered for ${REGION.taxName}?</label>
+<div class="choices"><button class="choice ${F.gst?'on':''}" data-a="fgst" data-v="1">Yes</button><button class="choice ${!F.gst?'on':''}" data-a="fgst" data-v="0">No / not sure</button></div>
+<p class="mute" style="margin-top:6px">${F.gst?'We will add '+REGION.taxName+' for you and label invoices correctly.':'Most sole traders earning under $75,000 a year are not registered. We will not add '+REGION.taxName+'.'}</p>
+<label for="f-pay">How should customers pay you?</label><textarea id="f-pay" data-b="F.pay" placeholder="e.g. PayID, or BSB and account number">${esc(F.pay)}</textarea>
+${F.err?`<p class="err">${esc(F.err)}</p>`:''}
+<div style="margin-top:20px"><button class="btn" data-a="finish">Let's go</button></div>`,false)}
+
+function totals(){
+  const inv=S.invoices,t=today(),ym=t.slice(0,7);
+  const unpaid=inv.filter(i=>!i.paidOn),over=unpaid.filter(i=>status(i).k==='over');
+  const sum=a=>a.reduce((n,i)=>n+calc(i.amt,i.mode).total,0);
+  const paidM=inv.filter(i=>i.paidOn&&i.paidOn.startsWith(ym));
+  return{owed:sum(unpaid),nOwed:unpaid.length,over,overSum:sum(over),inM:sum(paidM),gstM:paidM.reduce((n,i)=>n+calc(i.amt,i.mode).gst,0)};
+}
+
+function vToday(){
+  const T=totals(),p=S.profile,h=new Date().getHours();
+  const hello=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  const attention=T.over.sort((a,b)=>status(b).days-status(a).days);
+  return wrap(topbar('Today'),`
+<h2>${hello}</h2><p class="mute" style="margin-top:-8px">${esc(p.name)}</p>
+<button class="btn" data-a="new" style="margin-bottom:16px">${ic('plus',20)} New invoice</button>
+<div class="card"><div class="mute">Money owed to you</div><div class="big">${money(T.owed)}</div>
+<div class="mute">${T.nOwed} unpaid ${T.nOwed===1?'invoice':'invoices'}${T.over.length?` · <b style="color:var(--red)">${money(T.overSum)} overdue</b>`:''}</div></div>
+<div class="card"><div class="row"><div><div class="mute">Money in this month</div><div class="big" style="font-size:28px">${money(T.inM)}</div></div></div>
+${p.gst?`<div class="mute" style="margin-top:8px">Set aside for ${REGION.taxName}: <b>${money(T.gstM)}</b></div>`:''}</div>
+<h3>Needs your attention</h3>
+${attention.length?attention.map(i=>`<div class="card"><div class="row"><b>${esc(cust(i.cust).name)}</b><span class="pill over">${status(i).label}</span></div>
+<div class="mute">#${i.no} · ${money(calc(i.amt,i.mode).total)}${i.reminders.length?' · reminded '+reminded(i):''}</div>
+<div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="remind" data-id="${i.no}">Send reminder</button><button class="btn small alt" data-a="paid" data-id="${i.no}">Mark paid</button></div></div>`).join(''):`<div class="card"><b>All clear</b><div class="mute">Nobody is overdue right now.</div></div>`}
+${p.type==='staff'?`<h3>Your team</h3><div class="card soon"><b>Today's roster · Hours and wage estimate</b><div class="mute">Coming in the Café pack. You told us you have staff, so this is where it would appear.</div></div>
+<div class="card soon"><b>Certificates and licences expiring</b><div class="mute">Coming in the Café pack.</div></div>`:''}`);
+}
+function reminded(i){const d=daysBetween(i.reminders[i.reminders.length-1],today());return d===0?'today':d===1?'yesterday':d+' days ago'}
+
+function row(i){const s=status(i);return`<button class="item" data-a="open" data-id="${i.no}"><div class="row"><b>${esc(cust(i.cust).name)}</b><b>${money(calc(i.amt,i.mode).total)}</b></div><div class="row"><span class="mute">#${i.no} · ${esc(i.desc).slice(0,28)}</span><span class="pill ${s.k}">${s.label}</span></div></button>`}
+function vOwed(){
+  const inv=[...S.invoices].sort((a,b)=>b.no-a.no),by=k=>inv.filter(i=>status(i).k===k);
+  const sec=(t,l)=>l.length?`<h3>${t}</h3>${l.map(row).join('')}`:'';
+  return wrap(topbar('Get paid'),`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button>${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
+}
+
+function doc(i){
+  const c=cust(i.cust),p=S.profile,t=calc(i.amt,i.mode),title=p.gst?REGION.taxInvoiceTitle:REGION.plainInvoiceTitle;
+  return`<div class="doc"><h4>${title}</h4><div><b>${esc(p.name)}</b>${p.abn?`<br>${REGION.idLabel} ${esc(p.abn)}`:''}</div>
+<p class="mute" style="margin:10px 0 0">Invoice no. #${i.no}<br>Date: ${fmtDate(i.issued)}<br>Due: ${fmtDate(i.due)}</p>
+<p style="margin:10px 0 0"><b>Bill to</b><br>${esc(c.name)}</p>
+<table><tr><td>${esc(i.desc)}</td><td>${money(t.sub)}</td></tr>
+${p.gst?`<tr><td>${REGION.taxName} (${REGION.taxRate*100}%)</td><td>${money(t.gst)}</td></tr>`:''}
+<tr class="t"><td>Total${p.gst?' (includes '+REGION.taxName+' of '+money(t.gst)+')':''}</td><td>${money(t.total)}</td></tr></table>
+${p.pay?`<p style="margin:14px 0 0"><b>How to pay</b><br>${esc(p.pay).replace(/\n/g,'<br>')}</p>`:''}</div>`;
+}
+function vInv(){
+  const i=S.invoices.find(x=>x.no===R.id),s=status(i);
+  return wrap(topbar('Invoice #'+i.no,'owed'),`<div class="row" style="margin-bottom:12px"><span class="pill ${s.k}">${s.label}</span>${i.reminders.length?`<span class="mute">Reminded ${reminded(i)}</span>`:''}</div>${doc(i)}
+<div class="stack" style="margin-top:16px">${i.paidOn?`<p class="mute">Paid on ${fmtDate(i.paidOn)}.</p>`:`<button class="btn" data-a="remind" data-id="${i.no}">Send a reminder</button><button class="btn alt" data-a="paid" data-id="${i.no}">Mark as paid</button>`}</div>`);
+}
+
+function vWiz(){
+  const st=D.step,steps=`<div class="steps" aria-label="Step ${st} of 3">${[1,2,3].map(n=>`<i class="${n<=st?'on':''}"></i>`).join('')}</div>`;
+  const back=st===1?'owed':null;
+  const head=`<header><button class="back" data-a="${st===1?'nav':'wback'}" data-v="owed">‹ ${st===1?'Cancel':'Back'}</button><h1>New invoice</h1></header>`;
+  if(st===1){return head+`<main>${steps}<h2>Who is it for?</h2>
+${S.customers.map(c=>`<button class="item" data-a="pickc" data-id="${c.id}"><b>${esc(c.name)}</b><div class="mute">${esc(c.contact)}</div></button>`).join('')}
+${D.addNew?`<div class="card"><label style="margin-top:0" for="n-name">Customer name</label><input id="n-name" data-b="D.cn" value="${esc(D.cn||'')}"><label for="n-con">Mobile or email</label><input id="n-con" data-b="D.cc" value="${esc(D.cc||'')}" placeholder="So we can send it">${D.err?`<p class="err">${esc(D.err)}</p>`:''}<div style="margin-top:14px"><button class="btn" data-a="wnext">Next</button></div></div>`:`<button class="btn alt" data-a="addc">${ic('plus',20)} New customer</button>`}</main>`}
+  if(st===2){
+    const amt=parseCents(D.amt),t=calc(amt,S.profile.gst?D.mode:'none');
+    return head+`<main>${steps}<h2>What is it for?</h2>
+<label for="w-desc" style="margin-top:0">Description</label><textarea id="w-desc" data-b="D.desc" placeholder="e.g. Oven repair and call-out">${esc(D.desc)}</textarea>
+<label for="w-amt">Amount ($)</label><input id="w-amt" data-b="D.amt" data-live="1" value="${esc(D.amt)}" inputmode="decimal" placeholder="0.00">
+${S.profile.gst?`<label>${REGION.taxName}</label><div class="choices"><button class="choice ${D.mode==='add'?'on':''}" data-a="mode" data-v="add">Add ${REGION.taxName} on top</button><button class="choice ${D.mode==='incl'?'on':''}" data-a="mode" data-v="incl">Price includes ${REGION.taxName}</button></div>`:''}
+<div class="mute" id="live" style="margin-top:8px">${amt?`Customer pays <b>${money(t.total)}</b>${S.profile.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}</div>
+<label>When is it due?</label><div class="choices">${[[0,'On receipt'],[7,'7 days'],[14,'14 days'],[30,'30 days']].map(([n,l])=>`<button class="choice ${D.days===n?'on':''}" data-a="days" data-v="${n}">${l}</button>`).join('')}</div>
+${D.err?`<p class="err">${esc(D.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="wnext">Review</button></div></main>`}
+  const inv=draftInv(),c=cust(inv.cust);
+  return head+`<main>${steps}<h2>Check and send</h2>${doc(inv)}<h3>Send it to ${esc(c.name)}</h3><div class="stack">
+<button class="btn" data-a="send" data-m="text">${ic('chat',20)} Send by text</button><button class="btn alt" data-a="send" data-m="email">${ic('mail',20)} Send by email</button><button class="btn alt" data-a="send" data-m="save">Save without sending</button></div></main>`;
+}
+function draftInv(){return{no:S.nextNo,cust:D.cust,desc:D.desc.trim(),mode:S.profile.gst?D.mode:'none',amt:parseCents(D.amt),issued:today(),due:addDays(today(),D.days),reminders:[]}}
+
+function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),how=R.how==='save'?'saved':R.how==='email'?'emailed to '+esc(c.name):'texted to '+esc(c.name);
+  return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>Invoice #${i.no} ${how}</h2><p class="mute">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
+<div class="stack" style="margin-top:20px"><button class="btn" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div>
+<p class="banner" style="margin-top:20px">Prototype: nothing was actually sent.</p></div>`);}
+
+function vSoon(){const n={money:['My money','Income, expenses, what to set aside for tax and your cash outlook.'],more:['More','Settings, your business details and help.']}[R.view];
+  return wrap(topbar(n[0]),`<div class="card soon"><b>Coming next</b><p class="mute">${n[1]}</p></div>${R.view==='more'?`<div class="stack"><button class="btn alt" data-a="demo">Reload sample data</button><button class="btn warn" data-a="reset">Start again from the beginning</button></div>`:''}`);}
+
+function vModal(){if(!M)return'';const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
+  const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':''}Let me know if you have any questions. Thanks, ${S.profile.name}`;
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Send a reminder"><div class="sheet"><h2>Send a friendly reminder</h2><p class="mute">To ${esc(c.name)} · ${esc(c.contact)}</p>
+<div class="doc" style="margin-bottom:14px">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
+
+/* ---------- Render ---------- */
+function render(){
+  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vSoon,more:vSoon}[v];
+  document.getElementById('app').innerHTML=V()+vModal();
+  window.scrollTo(0,0);
+}
+function go(v,extra){R={view:v,...extra};render()}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+
+/* ---------- Actions ---------- */
+const A={
+  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;go(e.v)},
+  type:e=>{F={name:'',abn:'',pay:'',gst:true,type:e.t};go('setup')},
+  fgst:e=>{F.gst=e.v==='1';render()},
+  demo:()=>{seed();go('today');toast('Sample data loaded')},
+  finish:()=>{
+    if(!F.name.trim()){F.err='Please enter your business name.';return render()}
+    if(F.abn&&F.abn.replace(/\s/g,'').length!==11){F.err='An '+REGION.idLabel+' has 11 digits. Leave it blank if you do not have it handy.';return render()}
+    S={profile:{type:F.type,name:F.name.trim(),abn:F.abn.trim(),pay:F.pay.trim(),gst:F.gst},nextNo:1001,customers:[],invoices:[]};save();go('today')},
+  new:()=>{D={step:1,cust:null,desc:'',amt:'',mode:'add',days:14,addNew:!S.customers.length};go('wiz')},
+  addc:()=>{D.addNew=true;render()},
+  pickc:e=>{D.cust=e.id;D.step=2;D.err=null;render()},
+  mode:e=>{D.mode=e.v;render()},
+  days:e=>{D.days=+e.v;render()},
+  wback:()=>{D.step--;D.err=null;render()},
+  wnext:()=>{
+    if(D.step===1){
+      if(!(D.cn||'').trim())return D.err='Please enter a name.',render();
+      if(!(D.cc||'').trim())return D.err='Please add a mobile number or email so you can send the invoice.',render();
+      const c={id:'c'+Date.now(),name:D.cn.trim(),contact:D.cc.trim()};S.customers.push(c);D.cust=c.id;D.step=2;D.err=null;return render()}
+    if(!D.desc.trim())return D.err='Please say what the invoice is for.',render();
+    if(!parseCents(D.amt))return D.err='Please enter an amount, like 250 or 250.50.',render();
+    D.step=3;D.err=null;render()},
+  send:e=>{const i=draftInv();S.invoices.push(i);S.nextNo++;save();go('sent',{id:i.no,how:e.m})},
+  open:e=>go('inv',{id:+e.id}),
+  paid:e=>{const i=S.invoices.find(x=>x.no===+e.id);i.paidOn=today();save();toast('Marked as paid. Nice one!');go(R.view==='inv'?'inv':R.view,R.view==='inv'?{id:i.no}:{})},
+  remind:e=>{M={id:+e.id};render()},
+  closem:()=>{M=null;render()},
+  doremind:e=>{const i=S.invoices.find(x=>x.no===+e.id);i.reminders.push(today());save();M=null;render();toast('Reminder sent to '+cust(i.cust).name+' (prototype: not really sent)')},
+  reset:()=>{if(confirm('Delete everything and start again?')){localStorage.removeItem(KEY);S=null;go('welcome')}}
+};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const d={...b.dataset};(A[d.a]||(()=>{}))(d)});
+document.addEventListener('input',ev=>{
+  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');({F,D})[o][k]=ev.target.value;
+  if(ev.target.dataset.live){const t=calc(parseCents(D.amt),S.profile.gst?D.mode:'none'),l=document.getElementById('live');
+    l.innerHTML=parseCents(D.amt)?`Customer pays <b>${money(t.total)}</b>${S.profile.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}
+});
+render();
+</script>
+</body>
+</html>

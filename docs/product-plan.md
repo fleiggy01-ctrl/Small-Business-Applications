@@ -1,0 +1,51 @@
+# Product plan: EasyBiz (working name)
+
+Status: draft for validation. Market: Australia first, international later if it succeeds.
+
+## Goal
+A simple small-business app for people who are not tech-literate. It does the everyday jobs quickly, on phone and PC. The existing spreadsheets are the baseline of what it must be able to do, not a design to copy.
+
+## Users
+- Sole trader chasing invoices.
+- Cafe or similar with a few staff.
+
+## Principles
+- Organise by job, not by tool ("Get paid", not "outstanding invoice tracker").
+- The app does the work: defaults, calculations, mistake-spotting, reminders.
+- Plain language only. One obvious next step per screen. Large text and buttons. Phone first.
+- Easy undo. Friendly inline prompts instead of status codes.
+
+## Structure (about seven areas)
+Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment and paperwork; Jobs and procedures. Home is a "Today" screen showing what needs attention.
+
+## Free and paid
+- Free: the everyday jobs of a sole trader (invoices and who owes me, income and expenses, customers, to-dos, pricing questions).
+- Pro: sync across devices, automatic reminders, branded invoices, cash outlook, GST and BAS preparation.
+- Team (paid per site or seat): roster, timesheets, leave, stock, certificates and licences, equipment maintenance.
+- Rule: gate extra jobs and conveniences, never access to the user's own data. Pricing figures are hypotheses to test.
+
+## Build order
+1. Validate with the existing spreadsheet buyers (waitlist) and the clickable prototype with 5 to 8 owners.
+2. Sole-trader core, free tier, local storage only.
+3. Accounts, sync, reminders, payments (Pro).
+4. Cafe pack (Team). Show hours and estimated cost only. Do not calculate pay (awards, overtime, super and STP are legally risky).
+
+## Architecture notes
+- One TypeScript codebase. Web app first, wrapped for the app stores early (non-technical users search the stores).
+- Local-first storage, optional sync. No-password sign-in (email link or SMS code). Automatic backup.
+- A region pack holds all country-specific rules (tax name and rate, invoice rules, currency, dates). Australia is the first pack. All on-screen text lives in language files.
+- Port the spreadsheet logic into a tested rules library. Use the spreadsheets' worked examples as regression tests.
+
+## Australia-specific points (verify with ATO and Fair Work before building)
+- Tax invoices: "Tax invoice" wording, ABN, date, description, GST amount or a statement that the total includes GST. Only GST-registered businesses issue tax invoices.
+- Show a running "set aside for GST" figure. Preparation only, not lodgement.
+- Staff records are personal information (Privacy Act). Plan encryption, Australian storage and a privacy policy before the Cafe pack.
+- Competitors: Xero, MYOB, QuickBooks, Hnry (invoicing); Deputy, Tanda, Employment Hero and POS systems (staff). Win on simplicity and price.
+
+## Decide success or failure before launch
+Measures: waitlist sign-ups, activation (first invoice within 24 hours), week-4 retention, free-to-paid conversion, support requests per 100 users. Set thresholds in advance.
+
+## Risks
+- Support load conflicts with a low-maintenance launch plan.
+- Employee data brings privacy duties.
+- Crowded market.
