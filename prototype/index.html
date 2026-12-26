@@ -94,6 +94,7 @@ const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()
 const today=()=>iso(new Date());
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
 const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const dateLine=d=>{const x=new Date(d+'T12:00:00');return x.toLocaleDateString(REGION.locale,{weekday:'long'})+' '+String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0')+'/'+String(x.getFullYear()).slice(-2)};
 const fmtDate=s=>new Date(s+'T12:00:00').toLocaleDateString(REGION.locale,{day:'numeric',month:'short',year:'numeric'});
 const first=n=>String(n).trim().split(/\s+/)[0];
 const parseCents=s=>{const v=parseFloat(String(s).replace(/[$,\s]/g,''));return isFinite(v)&&v>0?Math.round(v*100):0};
@@ -428,7 +429,7 @@ function vToday(){
   const start=showStart?`<div class="card"><div class="row"><b>Get started</b><button class="btn small alt" data-a="hidestart" style="min-height:40px">Hide</button></div><p class="mute" style="margin:6px 0 10px">${tasks.filter(x=>x.d).length} of ${tasks.length} done</p>${tasks.map(x=>`<button class="item" style="margin-bottom:8px;min-height:56px" data-a="${x.a}"${x.v?` data-v="${x.v}"`:''}><div class="row"><span>${x.d?'✓ ':''}${esc(x.t)}</span><span class="pill ${x.d?'paid':'open'}">${x.d?'Done':'To do'}</span></div></button>`).join('')}</div>`:'';
   const recs=S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length+S.shifts.length,age=S.created?daysBetween(S.created,today()):99,hasData=!S.sample&&recs>0&&(recs>=5||age>=2),stale=hasData&&(!S.lastBackup||daysBetween(S.lastBackup,today())>=7);
   const nudge=stale?`<button class="item" data-a="nav" data-v="backup" style="background:var(--amb2);border-color:#f0d9a0"><b>Back up your records</b><div class="mute">${S.lastBackup?'Your last backup was '+agoText(S.lastBackup)+'.':'You have not saved a backup yet.'} Tap to save one.</div></button>`:'';
-  return wrap(topbar('Today'),`
+  return wrap(`<header><h1>Today</h1><time class="mute" datetime="${today()}" style="font-size:16px;white-space:nowrap">${dateLine(today())}</time></header>`,`
 ${S.sample?`<div class="banner">This is sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
 <h2>${hello}</h2><p class="mute" style="margin-top:-8px">${esc(p.name)}</p>
 <button class="btn" data-a="new" style="margin-bottom:16px">${ic('plus',20)} New invoice</button>
