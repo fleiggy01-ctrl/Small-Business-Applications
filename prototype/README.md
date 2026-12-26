@@ -18,6 +18,7 @@ Data is stored only in that browser (localStorage). Nothing is ever really sent.
 6. My money: money in (from paid invoices), money out (expenses you add), what you made after GST, and how much to set aside for GST. Month toggle, add and delete expenses.
 13. Getting paid (Settings > Your business > How you get paid): add a payment link (Stripe, Square, PayPal or similar, https only), PayID and bank details. They show under "How to pay" on invoices and in the message the app writes when you send an invoice or a reminder, with the invoice number as the payment reference. After sending, the app shows that message so you can copy or share it.
 14. "Has it been paid?" card on Today: three days after you send an invoice (or on the due date if that comes first) the app asks "Has Dev paid invoice #1003?" with "Yes, mark paid" and "Not yet" (asks again in 3 days). Only invoices sent by text or email in the app get the card, never "Save without sending" or older records. The phone app can also send a notification for it (Settings > Reminders > Overdue invoices).
+15. Quick links (Settings > Quick links, shown at the top of Settings and as a small row on Today once one is added): add Facebook, Instagram, X, TikTok, LinkedIn, YouTube, Google Business Profile, your website and up to 3 other links. Type a username like @mycafe (the app builds the web address) or paste the whole link. Only links starting with https:// are accepted, and anything with spaces or another kind of link is refused with a plain message. Each added link becomes a big button that opens the page (the phone opens the matching app if it is installed). Edit or remove a link from Settings > Quick links; removing and editing show Undo. An optional switch, off by default, adds a "Find us online" list to invoice messages.
 
 ## Try it
 - "Sample data: just me" loads a sole trader with overdue invoices. "Sample data: business with staff" loads a business with four people, a week of shifts (including an overnight shift and one deliberate overlap) and invoices.
@@ -32,8 +33,13 @@ Settings > Reminders lists what the phone app will remind you about: licences an
 - The app does not know when you have been paid. You tell it, by answering the Today card or tapping Mark paid. Automatic paid detection is not built (it would need Stripe Connect and a server).
 - The app does not hold or move any money.
 
+## What quick links do and do not do
+- A quick link only opens the address you saved. Nothing opens by itself, and the app does not log in to, post to, or read anything from these accounts.
+- Links are saved in your records, so they are in backups and come back on restore. Old backups without links still restore.
+- The platform list is the `SOCIAL` object near the top of the script, so adding a platform is one line.
+
 ## Settings, saving data and fixing mistakes
-- **Settings tab** (replaces More): Your business (name, ABN, GST status, how to pay), Back up and restore, the "I have staff" switch, Stock and suppliers, Licences and certificates, and Delete everything.
+- **Settings tab** (replaces More): Quick links, Your business (name, ABN, GST status, how to pay), Back up and restore, the "I have staff" switch, Stock and suppliers, Licences and certificates, and Delete everything.
 - **Business details** can be changed any time. Invoices already made keep the details they were made with. The ABN is checked with the official checksum to catch typos (a second tap keeps an unusual number).
 - **Back up and restore**: Save a backup writes one file (JSON) that includes every record and photo. On a phone it opens the share sheet so the file can go to email, Files or cloud storage. Restore shows what is in the file before replacing anything, refuses files that are not TidyMyBiz backups, and can be undone. Today shows a reminder when no backup has been saved for a week.
 - **Undo**: every delete, edit, "mark paid" and bulk action shows an Undo button for 8 seconds. Photos are only deleted after that window.

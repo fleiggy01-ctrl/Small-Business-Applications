@@ -61,6 +61,11 @@ nav.tabs{padding-bottom:env(safe-area-inset-bottom,0px)}
 .thumb{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--line);display:block;margin:8px 0 12px}
 .tbtn{background:transparent;border:2px solid #fff;color:#fff;border-radius:8px;font:inherit;font-weight:700;padding:6px 14px;margin-left:10px;min-height:40px;cursor:pointer}
 .btn.small{min-width:48px}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.qbtn{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;color:inherit;text-decoration:none;font-weight:700;font-size:17px;min-width:0}
+.qbtn .qn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#fff;font-size:15px;font-weight:800}
+.qgrid.sm .qbtn{min-height:48px;font-size:15px;padding:6px 10px}.qgrid.sm .qic{width:30px;height:30px;font-size:13px}
 @media(max-width:340px){.row.two{flex-direction:column;align-items:stretch!important}.row.two>div{flex:none!important}}
 .banner{background:var(--amb2);color:var(--amb);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 </style>
@@ -116,6 +121,45 @@ function status(inv){
 const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cash:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',dots:'M5 12h.01M12 12h.01M19 12h.01',plus:'M12 5v14M5 12h14',chat:'M4 5h16v11H9l-5 4z',mail:'M3 6h18v12H3zM3 7l9 7 9-7',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',gear:'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',team:'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 010 7M18.5 14.3c2 .8 3 2.8 3 5.7',cam:'M3 8h4l1.5-2.5h7L17 8h4v11H3zM12 10.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7',clip:'M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.5 3.5 0 015 5L10 17.5a2 2 0 01-3-3l7.5-7.5'};
 const ic=(n,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;flex:none"><path d="${P[n]}"/></svg>`;
 
+/* ---------- Quick links: the owner's social media and web pages ----------
+   SOCIAL is the list of places a link can go. base builds a web address from a username; link:true means the owner must paste the whole link.
+   doms are the web addresses that show a pasted text is a link, not a username. Add a platform here and it appears everywhere. */
+const SOCIAL=[
+  {k:'facebook',name:'Facebook',ini:'f',col:'#1877f2',base:'https://www.facebook.com/',doms:['facebook.com','fb.com','fb.me'],eg:'mycafe'},
+  {k:'instagram',name:'Instagram',ini:'Ig',col:'#c13584',base:'https://www.instagram.com/',doms:['instagram.com'],eg:'@mycafe'},
+  {k:'x',name:'X',ini:'X',col:'#111111',base:'https://x.com/',doms:['x.com','twitter.com'],eg:'@mycafe'},
+  {k:'tiktok',name:'TikTok',ini:'Tk',col:'#111111',base:'https://www.tiktok.com/@',doms:['tiktok.com'],eg:'@mycafe'},
+  {k:'linkedin',name:'LinkedIn',ini:'in',col:'#0a66c2',base:'https://www.linkedin.com/company/',doms:['linkedin.com'],eg:'mycafe'},
+  {k:'youtube',name:'YouTube',ini:'Yt',col:'#d62b1f',base:'https://www.youtube.com/@',doms:['youtube.com','youtu.be'],eg:'@mycafe'},
+  {k:'google',name:'Google Business Profile',ini:'G',col:'#2a7a4b',link:true,doms:['google.com','g.page','goo.gl'],eg:'Paste your Google link'},
+  {k:'website',name:'Website',ini:'W',col:'#475569',link:true,doms:[],eg:'e.g. mycafe.com.au'}
+];
+const OTHER={k:'other',name:'Other',ini:'+',col:'#475569',link:true,doms:[],eg:'Paste the link'},MAXOTHER=3;
+const socialDef=k=>k==='other'?OTHER:SOCIAL.find(d=>d.k===k);
+/* Returns the clean https address, or '' if the text is not a safe https web address */
+function linkCheckUrl(str){
+  const s=String(str||'').trim();if(!/^https:\/\//i.test(s)||/\s/.test(s)||s.length>300)return'';
+  let u;try{u=new URL(s)}catch(e){return''}
+  if(u.protocol!=='https:'||u.username||u.password||!u.hostname||u.hostname.indexOf('.')<1||u.hostname.slice(-1)==='.')return'';
+  return u.href;
+}
+/* Works out the web address from what the owner typed. Returns {url} or {err}. Nothing is saved if there is an error. */
+function linkBuild(def,raw){
+  const s=String(raw||'').trim(),bad='That does not look like a web address. Paste the whole link, like https://www.example.com.au';
+  if(!s)return{err:def.link?'Please paste the link.':'Please type your username or paste your link.'};
+  if(/\s/.test(s))return{err:'This cannot have spaces in it. Check it and try again.'};
+  if(/^[a-z][a-z0-9+.-]*:/i.test(s)&&!/^https:\/\//i.test(s))return{err:'Only links that start with https:// can be used.'};
+  const host=s.replace(/^https:\/\//i,'').split(/[\/?#]/)[0].toLowerCase();
+  const isLink=/^https:\/\//i.test(s)||def.link||s.indexOf('/')>=0||/^(www|m)\./.test(host)||def.doms.some(d=>host===d||host.endsWith('.'+d));
+  if(isLink){const u=linkCheckUrl(/^https:\/\//i.test(s)?s:'https://'+s);return u?{url:u}:{err:bad}}
+  const h=s.replace(/^@/,'');
+  if(!/^[A-Za-z0-9._-]{1,60}$/.test(h))return{err:'A username can only have letters, numbers, dots, dashes and underscores. Or paste the whole link.'};
+  return{url:def.base+h};
+}
+const linkName=l=>l.k==='other'?(l.label||'Link'):socialDef(l.k).name;
+const linkShow=l=>l.url.replace(/^https:\/\/(www\.)?/,'').replace(/\/$/,'');
+function linkList(){const o=SOCIAL.map(d=>d.k);return[...S.links].sort((a,b)=>(o.indexOf(a.k)<0?99:o.indexOf(a.k))-(o.indexOf(b.k)<0?99:o.indexOf(b.k)))}
+
 /* ---------- State ---------- */
 let S=NATIVE?null:JSON.parse(localStorage.getItem(KEY)||'null');
 function normalize(){
@@ -125,6 +169,8 @@ function normalize(){
   S.profile=S.profile||{type:'solo',name:'My business',abn:'',pay:'',gst:false};['payLink','bsb','acct','acctName','payid'].forEach(k=>{if(typeof S.profile[k]!=='string')S.profile[k]=''});S.nextNo=S.nextNo||(S.invoices.reduce((n,i)=>Math.max(n,i.no),1000)+1);
   S.staff.forEach(q=>{if(!q.emp){const tr=(q.open||0)>0||(q.accr||0)>0;q.emp=tr?'full':'casual';q.hrs=tr?38:0;q.start=q.asOf||today();q.adjA=q.open||0;q.adjP=0;delete q.open;delete q.accr;delete q.asOf}});
   S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});
+  {const seen={};S.links=(Array.isArray(S.links)?S.links:[]).map(l=>{if(!l||typeof l!=='object'||!socialDef(l.k))return null;const url=linkCheckUrl(l.url);if(!url)return null;
+    const id=l.k==='other'?String(l.id||''):l.k;return{id,k:l.k,label:String(l.label||'').slice(0,30),v:String(l.v||'').slice(0,300),url}}).filter(l=>{if(!l||seen[l.id]||(l.k==='other'&&!/^o[1-3]$/.test(l.id)))return false;seen[l.id]=1;return true});S.linksInMsg=!!S.linksInMsg}
   S.invoices.forEach(i=>{if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst}});
 }
 normalize();
@@ -145,6 +191,7 @@ let SP=null;                         // supplier draft
 let BZ=null;                         // business details draft
 let IE=null;                         // invoice edit draft
 let CU=null;                         // customer edit draft
+let LK=null;                         // quick link edit draft
 let BKERR='';                        // backup restore error
 const save=()=>{Store.save(JSON.stringify(S));remSoon()};
 const cust=id=>S.customers.find(c=>c.id===id);
@@ -427,7 +474,7 @@ function seedStaff(){
   S.sample=true;addDemoStock('cafe');
   save();
 }
-const tg=v=>{const g={owed:['owed','inv','wiz','sent','invedit','cust','custedit'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd','rem']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
+const tg=v=>{const g={owed:['owed','inv','wiz','sent','invedit','cust','custedit'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd','rem','links']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
 const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money']];if(S.profile.type==='staff')base.push(['team','team','Team']);base.push(['more','gear','Settings']);
   return `<nav class="tabs" aria-label="Main">${base.map(([v,i,l])=>`<button data-a="nav" data-v="${v}" class="${R.view===v||tg(v).includes(R.view)?'on':''}"><b>${ic(i)}</b>${l}</button>`).join('')}</nav>`};
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
@@ -491,7 +538,7 @@ ${fresh?'':`<div class="card"><div class="mute">Money owed to you</div><div clas
 ${attention.length?attention.map(i=>`<div class="card"><div class="row"><b>${esc(cust(i.cust).name)}</b><span class="pill over">${status(i).label}</span></div>
 <div class="mute">#${i.no} · ${money(calc(i.amt,i.mode).total)}${i.reminders.length?' · reminded '+reminded(i):''}</div>
 <div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="remind" data-id="${i.no}">Send reminder</button><button class="btn small alt" data-a="paid" data-id="${i.no}">Mark paid</button></div></div>`).join(''):`<div class="card"><b>All clear</b><div class="mute">Nobody is overdue right now.</div></div>`}`}
-${p.type==='staff'&&!quiet?teamToday():''}${quiet?'':licToday()}${quiet?'':stockToday()}`);
+${p.type==='staff'&&!quiet?teamToday():''}${quiet?'':licToday()}${quiet?'':stockToday()}${linksToday()}`);
 }
 function teamToday(){
   if(!S.staff.length)return`<h3>Your team</h3><button class="item" data-a="nav" data-v="people"><b>Add your team</b><div class="mute">Add your people to start rostering and see estimated hours.</div></button>`;
@@ -527,8 +574,9 @@ function payLines(own){
 }
 const payRef=i=>payLines().length?'Please use invoice number #'+i.no+' as the payment reference.':'';
 function payMsgPart(i){const own=S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':'',L=payLines(S.profile.pay);return(L.length?own.trim():own)+(L.length?'\n\n'+L.join('\n')+'\n'+payRef(i)+'\n\n':'')}
+function findUs(){return S.linksInMsg&&S.links.length?'\n\nFind us online:\n'+linkList().map(l=>linkName(l)+': '+l.url).join('\n'):''}
 function invMsg(i){const c=cust(i.cust),t=calc(i.amt,i.mode);
-  return `Hi ${c.name}, here is invoice #${i.no} for ${money(t.total)}, due on ${fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`}
+  return `Hi ${c.name}, here is invoice #${i.no} for ${money(t.total)}, due on ${fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}${findUs()}`}
 function payBlock(i,p){
   const L=payLines(p.pay),pr=S.profile,rows=[];
   if(payLinkOk((pr.payLink||'').trim())){const u=pr.payLink.trim();let h='Pay online';try{h='Pay online ('+new URL(u).hostname+')'}catch(e){}rows.push(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(h)}</a>`)}
@@ -843,11 +891,38 @@ ${S.profile.gst?`<label>Did that price include ${REGION.taxName}?</label><div cl
 ${t==='count'?`<p class="mute" style="font-size:14px">Use this after a stocktake, to fix the number if it is wrong.</p>`:''}
 ${MV.err?`<p class="err">${esc(MV.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="mvsave">Save</button></div></main>`+tabs();
 }
+/* ---------- Quick links screens ---------- */
+const linkBtn=l=>{const d=socialDef(l.k);return`<a class="qbtn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(linkName(l))}"><span class="qic" style="background:${d.col}">${d.ini}</span><span class="qn">${esc(linkName(l))}</span></a>`};
+function linksCard(){
+  if(!S.links.length)return`<h3 style="margin-top:4px">Quick links</h3><div class="card"><p class="mute" style="margin:0 0 10px">Add your Facebook, Instagram and other pages here, then jump to them with one tap.</p><button class="btn alt" data-a="nav" data-v="links">Add</button></div>`;
+  return`<h3 style="margin-top:4px">Quick links</h3><div class="qgrid">${linkList().map(linkBtn).join('')}</div><button class="item" data-a="nav" data-v="links" style="min-height:52px"><b>Add or change links</b></button>`;
+}
+const linksToday=()=>S.links.length?`<h3>Quick links</h3><div class="qgrid sm">${linkList().map(linkBtn).join('')}</div>`:'';
+function vLinks(){
+  const row=(d,l)=>`<button class="item" data-a="linkedit" data-id="${l?esc(l.id):d.k}"><div class="row"><b>${esc(l?linkName(l):d.name)}</b><span class="pill ${l?'paid':'open'}">${l?'Edit':'Add'}</span></div><div class="mute" style="overflow-wrap:anywhere">${l?esc(linkShow(l)):'Not added'}</div></button>`;
+  const others=S.links.filter(l=>l.k==='other');
+  return wrap(topbar('Quick links','more'),`
+<p class="mute" style="margin-top:0">Add your pages, then tap them from the More screen to jump straight there. Only the ones you add will show.</p>
+${SOCIAL.map(d=>row(d,S.links.find(l=>l.id===d.k))).join('')}
+${others.map(l=>row(OTHER,l)).join('')}
+${others.length<MAXOTHER?`<button class="item" data-a="linkedit" data-id="new"><b>Add another link</b><div class="mute">For any other page, like Pinterest or Etsy</div></button>`:''}
+<h3>Invoice messages</h3>
+<button class="item" data-a="linkmsg"><div class="row"><b>Add "Find us online" to messages</b><span class="pill ${S.linksInMsg?'paid':'open'}">${S.linksInMsg?'On':'Off'}</span></div><div class="mute">Adds your links to the message you send with an invoice.</div></button>`);
+}
+function vLinkEdit(){
+  const d=socialDef(LK.k);
+  return wrap(topbar(LK.k==='other'?(LK.isNew?'Add a link':'Edit link'):d.name,'links'),`
+${LK.k==='other'?`<label for="k-label" style="margin-top:0">Name</label><input id="k-label" data-b="LK.label" value="${esc(LK.label)}" maxlength="30" placeholder="e.g. Pinterest">`:''}
+<label for="k-v"${LK.k==='other'?'':' style="margin-top:0"'}>${d.link?'Link':'Username or link'}</label><input id="k-v" data-b="LK.v" value="${esc(LK.v)}" inputmode="url" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(d.eg)}">
+<p class="mute" style="margin:6px 0 0;font-size:14px">${d.link?'Open the page in your browser or app, copy the link, and paste it here.':'Type your username, or paste the link to your page.'}</p>
+${LK.err?`<p class="err">${esc(LK.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="linksave">Save</button><button class="btn alt" data-a="nav" data-v="links">Cancel</button>${LK.isNew?'':`<button class="btn alt" data-a="linkdel" style="border-color:var(--red);color:var(--red)">Remove this link</button>`}</div>`);
+}
 function vSettings(){
   const p=S.profile,staff=p.type==='staff';
   return wrap(topbar('Settings'),`
 ${S.sample?`<div class="banner">You are looking at sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
-<h3 style="margin-top:4px">Your business</h3>
+${linksCard()}
+<h3>Your business</h3>
 <button class="item" data-a="nav" data-v="biz"><div class="row"><b>${esc(p.name)}</b><span class="mute">Change</span></div><div class="mute">${REGION.idLabel} ${p.abn?esc(p.abn):'not added'} · ${REGION.taxName} ${p.gst?'registered':'not registered'}</div></button>
 <h3>Your data</h3>
 <button class="item" data-a="nav" data-v="backup"><div class="row"><b>Back up and restore</b></div><div class="mute">${backupLine()}</div></button>
@@ -947,19 +1022,19 @@ function vModal(){if(!M)return'';if(M.unpaid)return vUnpaidModal();if(M.delinv)r
 <div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
-const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,invedit:()=>IE,custedit:()=>CU};
-const PARENT={wiz:'owed',exp:'money',shift:'team',tsedit:'sheets',leaveadd:'leave',licadd:'lic',wages:'sheets',itemadd:'stock',move:'stock',suppadd:'supp',people:'more',biz:'more',invedit:'owed',custedit:'cust'};
+const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,linkedit:()=>LK,invedit:()=>IE,custedit:()=>CU};
+const PARENT={wiz:'owed',exp:'money',shift:'team',tsedit:'sheets',leaveadd:'leave',licadd:'lic',wages:'sheets',itemadd:'stock',move:'stock',suppadd:'supp',people:'more',biz:'more',linkedit:'links',invedit:'owed',custedit:'cust'};
 let lastRendered='',lastSt='';
 function render(){
   if(!S&&!['welcome','setup'].includes(R.view))R={view:'welcome'};
   if(NEED[R.view]&&!NEED[R.view]())R={view:PARENT[R.view]};
-  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSettings,biz:vBiz,backup:vBackup,rem:vRem,invedit:vInvEdit,cust:vCust,custedit:vCustEdit}[v];
+  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSettings,links:vLinks,linkedit:vLinkEdit,biz:vBiz,backup:vBackup,rem:vRem,invedit:vInvEdit,cust:vCust,custedit:vCustEdit}[v];
   document.getElementById('app').innerHTML=V()+vModal();
   const key=JSON.stringify(R);if(key!==lastRendered)window.scrollTo(0,0);lastRendered=key;
   const sh=document.querySelector('.modal .sheet');if(sh){const f=sh.querySelector('button,a[href],input,textarea');if(f)f.focus({preventScroll:true})}
 }
 /* History: leaving a form drops it, so Back never returns to a form that was already saved */
-const FORMS=new Set(['exp','shift','tsedit','leaveadd','licadd','wages','itemadd','move','suppadd','invedit','custedit','biz','wiz']);
+const FORMS=new Set(['exp','shift','tsedit','leaveadd','licadd','wages','itemadd','move','suppadd','linkedit','invedit','custedit','biz','wiz']);
 let navStack=[],pendingR=null;
 function go(v,extra){
   const prev=R;R={view:v,...extra};const st=JSON.stringify(R);
@@ -992,6 +1067,20 @@ const A={
   startown:()=>{Store.remove();DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
   askreset:()=>{M={reset:true};render()},
   doreset:()=>{Store.remove();DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
+  linkedit:e=>{const id=e.id;let l=S.links.find(x=>x.id===id);
+    if(l)LK={id:l.id,k:l.k,label:l.label,v:l.v,isNew:false,err:null};
+    else if(id==='new'){const n=['o1','o2','o3'].find(x=>!S.links.some(y=>y.id===x));if(!n)return;LK={id:n,k:'other',label:'',v:'',isNew:true,err:null}}
+    else if(socialDef(id))LK={id,k:id,label:'',v:'',isNew:true,err:null};else return;
+    go('linkedit')},
+  linksave:()=>{
+    const d=socialDef(LK.k),label=LK.label.trim();
+    if(LK.k==='other'&&!label)return LK.err='Please give this link a name, like Pinterest.',render();
+    const r=linkBuild(d,LK.v);if(r.err)return LK.err=r.err,render();
+    const before=snapS(),rec={id:LK.id,k:LK.k,label:LK.k==='other'?label.slice(0,30):'',v:LK.v.trim().slice(0,300),url:r.url},i=S.links.findIndex(x=>x.id===LK.id);
+    if(i>=0)S.links[i]=rec;else S.links.push(rec);
+    save();go('links');showUndo('Saved '+linkName(rec),before)},
+  linkdel:()=>{const l=S.links.find(x=>x.id===LK.id);if(!l)return go('links');const before=snapS(),n=linkName(l);S.links=S.links.filter(x=>x.id!==LK.id);save();go('links');showUndo('Removed '+n,before)},
+  linkmsg:()=>{S.linksInMsg=!S.linksInMsg;save();render()},
   bgst:e=>{BZ.gst=e.v==='1';BZ.err=null;render()},
   savebiz:()=>{
     if(!BZ.name.trim())return BZ.err='Please enter your business name.',render();
@@ -1028,7 +1117,7 @@ const A={
   finish:()=>{
     if(!F.name.trim()){F.err='Please enter your business name.';return render()}
     const ae=abnCheck(F);if(ae){F.err=ae;return render()}
-    S={profile:{type:F.type,name:F.name.trim(),abn:abnFmt(F.abn),pay:F.pay.trim(),gst:F.gst},nextNo:1001,created:today(),customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[],docs:[],items:[],supps:[],moves:[]};save();go('today')},
+    S={profile:{type:F.type,name:F.name.trim(),abn:abnFmt(F.abn),pay:F.pay.trim(),gst:F.gst},nextNo:1001,created:today(),customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[],docs:[],items:[],supps:[],moves:[]};normalize();save();go('today')},
   new:()=>{D={step:1,cust:null,desc:'',amt:'',mode:'add',days:14,addNew:!S.customers.length};go('wiz')},
   addc:()=>{D.addNew=true;render()},
   pickc:e=>{D.cust=e.id;D.step=2;D.err=null;render()},
@@ -1258,7 +1347,7 @@ const A={
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const d={...b.dataset};(A[d.a]||(()=>{}))(d)});
 document.addEventListener('input',ev=>{
-  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');const dr=({F,D,E,SH,PD,TS,LV,CD,WG,IT,MV,SP,BZ,IE,CU})[o];dr[k]=ev.target.value;if(k==='abn')dr.abnOk=false;if(dr.err){dr.err=null;const er=document.querySelector('main .err');if(er)er.remove()}
+  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');const dr=({F,D,E,SH,PD,TS,LV,CD,WG,IT,MV,SP,BZ,IE,CU,LK})[o];dr[k]=ev.target.value;if(k==='abn')dr.abnOk=false;if(dr.err){dr.err=null;const er=document.querySelector('main .err');if(er)er.remove()}
   if(ev.target.dataset.live==='ts'){const l=document.getElementById('tlive'),x=S.shifts.find(q=>q.id===TS.id);if(l&&x)l.innerHTML=tsPreview(x)}
   if(ev.target.dataset.live==='leave'){
     if(ev.target.id==='l-hours')LV.edited=true;

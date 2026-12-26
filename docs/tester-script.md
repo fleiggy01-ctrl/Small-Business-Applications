@@ -74,6 +74,7 @@ Start at the welcome screen on a fresh browser.
 | A8 | "You would hate to lose all these records if you dropped your phone in the sea. Do something so you will not lose them." | A backup file is saved. | 3 | 2 min |
 | A9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/testplumbing**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 5 | 2 min |
 | A10 | "The app has a card asking about a customer's bill. Answer it: **Northside Strata has paid**." | The Northside Strata invoice shows as paid. Using Undo afterwards is fine. | 1 | 30 s |
+| A11 | "You want a quick way to get to your Instagram page, which is **@testplumbing**. Add it, then tap it to go there." | An Instagram button shows at the top of Settings, and tapping it opens instagram.com/testplumbing in a new tab. | 6 | 2 min |
 
 ## Track B: business with staff (about 22 minutes)
 
@@ -115,6 +116,7 @@ These are the places we expect trouble. Do not mention them. Write down what act
 | B6 | Do they find Stock (Today card or Settings)? Do they use the minus buttons or the full screen? How do they find the order list? |
 | B7 | Do they look at Today or go to Team and Licences? |
 | B8 | Do they notice Undo, or do they try to re-enter the shift? |
+| A11 | Do they find Quick links at the top of Settings? Do they type the @name or look for a link to paste? Do they understand the button now sits on Settings and Today? |
 | A9 / B9 | Do they find "How you get paid" inside Your business? Do they understand what to paste in the link box? Do they notice the invoice now says how to pay? |
 | A10 / B10 | Do they understand the card without help? Do they tap "Not yet" and trust that it will ask again later? |
 
