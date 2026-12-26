@@ -22,6 +22,9 @@ Data is stored only in that browser (localStorage). Nothing is ever really sent.
 - Settings > "I have staff" turns the Team tab on or off.
 - Settings > "Delete everything and start again" clears everything (it offers to save a backup first). Sample data tools only appear while sample data is loaded.
 
+## Reminders
+Settings > Reminders lists what the phone app will remind you about: licences and certificates (before they expire and on the day), overdue invoices (the day after they are due and a week later), stock to order, and backups. You choose the time of day and whether reminders show names and amounts. "Coming up" lists the next ten. Reminders are only sent by the store app, because a web page cannot wake itself up. In a browser the screen shows what would be sent. The phone keeps at most the soonest 60, and the list is re-planned whenever records change or the app opens.
+
 ## Settings, saving data and fixing mistakes
 - **Settings tab** (replaces More): Your business (name, ABN, GST status, how to pay), Back up and restore, the "I have staff" switch, Stock and suppliers, Licences and certificates, and Delete everything.
 - **Business details** can be changed any time. Invoices already made keep the details they were made with. The ABN is checked with the official checksum to catch typos (a second tap keeps an unusual number).

@@ -8,6 +8,7 @@ Done and tested (against stand-ins for the phone's own storage, not on a real ph
 - `app/`: a small Capacitor 9 project that wraps the same single page as the web prototype. It generates the Android and iOS projects, registers the three plugins the app needs, adds the camera permission wording, and builds icons from one image. The generated Android project targets Android API 37, above Google's required 36.
 - The app itself now has a native storage layer. In a browser nothing changes. Inside the store app, records go to the phone's native key-value storage, photos are saved as files, and backups go out through the system share sheet.
 - Back-button history now skips finished forms, which matters most on Android.
+- **Local reminders** (licences, overdue invoices, stock to order, backups), set up under Settings > Reminders. The app works out the list and hands it to the phone, which shows each one itself, even when the app is closed. Tested against a stand-in for the plugin, not on a real phone.
 
 Not done, and not possible from this workspace:
 - No build has been run for either platform. Android needs the Android SDK, and iOS needs a Mac with Xcode.
@@ -43,6 +44,12 @@ Limits to remember:
 - The share sheet cannot tell the app whether the person actually saved the file, so "last backup" means "the share sheet was opened". Say so in the wording if testers misread it.
 - The phone's own backup (iCloud, Google) may or may not include this data. Check on a device, and do not rely on it. The backup file stays the safety net.
 
+## Reminder defaults I chose (change if you disagree)
+- Reminders are **off** until the person turns them on, so the permission request comes when they ask for it, not on first launch.
+- The time of day is 9 am, with other choices in Settings.
+- Reminder text is **generic by default** ("A licence or certificate is expiring soon"), because names and amounts could show on a locked screen. There is a switch to show them.
+- Invoices: a reminder the day after the due date and a week later. Stock: one nudge the next morning. Backup: a week after the last one.
+
 ## Decisions I need from you
 
 1. **Company or individual account.** A company account (needs a D-U-N-S number) shows your business name as the seller on both stores, and Google describes the 12-tester, 14-day rule as applying to personal accounts. An individual account is quicker to open, but Google adds that 14-day wait. *Recommendation:* if you have or will have a registered business, use that, and start the D-U-N-S request first because it is the slowest step.
@@ -58,7 +65,7 @@ A reviewer opens the app on a fresh phone and asks whether it is a real app. Our
 1. It works fully offline with no website behind it, and keeps its own data on the phone.
 2. It uses the camera for receipts and certificates.
 3. It saves and restores a backup through the phone's share sheet.
-4. **Local reminders** for licences about to expire, overdue invoices and low stock. This is not built yet. I recommend adding it (Capacitor's local notifications plugin) before the first iOS submission. It also removes the main limit testers will hit today: alerts that only show when the app is open.
+4. **Local reminders** for licences about to expire, overdue invoices, stock to order and backups. Built with Capacitor's local notifications plugin. It also removes the main limit testers hit in the web version: alerts that only show when the app is open.
 
 Write the review notes plainly: what the app is for, how to reach each feature, and that no login is needed.
 
@@ -77,7 +84,7 @@ Write the review notes plainly: what the app is for, how to reach each feature, 
 
 **Phase 2: make it release-ready (two to three weeks)**
 1. Final icon and splash artwork, in `app/assets/`.
-2. Add local reminders. Hide sample data and "Prototype" wording in store builds.
+2. Hide sample data and "Prototype" wording in store builds.
 3. Set the version and build numbers. Create the signing keys and keep them safe (losing the Android upload key is painful).
 4. Store listing: name, short and long descriptions, category (Business or Finance), screenshots for each required phone size (the store consoles show exact sizes), a Google feature graphic, age rating answers.
 5. Complete Apple's privacy labels and Google's Data safety form. If the app collects nothing and sends nothing off the phone, say so. If you later add crash reporting or analytics, update both forms before the update goes out.
@@ -111,7 +118,12 @@ Check each one on both Android and iPhone, and write down what breaks:
 9. Date and time pickers work.
 10. Large system text does not break layouts.
 11. Screen reader (VoiceOver, TalkBack) can use the main flows.
-12. Kill the app after a backup reminder is due, reopen a week later: reminder logic still works.
+12. Reminders: turn them on (the phone should ask permission), tap "Send me a test reminder", lock the phone, and check it appears in about 10 seconds.
+13. Reminders survive the app being closed, and survive restarting the phone.
+14. Tapping a reminder opens the right screen (licences, the invoice, the order list, backup).
+15. Refuse notification permission: Settings > Reminders should say they are blocked and explain how to allow them.
+16. Android: the reminder shows a sensible small icon in the status bar (the project has not set a dedicated notification icon yet), and battery saver does not delay reminders by hours.
+17. iPhone: with many licences and invoices, the soonest reminders are the ones that fire (the app schedules at most 60, and tops up whenever it opens).
 
 ## Risks
 
@@ -119,6 +131,7 @@ Check each one on both Android and iPhone, and write down what breaks:
 - **Records lost.** Fixed in design by native storage, and covered by the backup file. Still prove it on devices.
 - **The camera button misbehaves in the Android or iOS web view.** The app uses a standard file input with camera capture. If a phone misbehaves, switch to Capacitor's camera plugin.
 - **Screen readers and large text** have not been tested at all.
+- **Reminders are timed loosely on Android.** They use ordinary (inexact) timing on purpose, so the app does not need Google's exact-alarm permission, which is restricted to alarm and calendar apps. Expect a reminder to arrive within minutes of 9 am, not on the second. The patch script removes that permission from the manifest.
 - **A new personal Google account delays launch by two weeks or more.** Plan the closed test early.
 - **Wording that the stores read as financial or tax advice.** Keep the "a guide only" wording on leave, GST and wages.
 

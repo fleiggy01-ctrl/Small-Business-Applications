@@ -13,11 +13,19 @@ if (existsSync(manifest)) {
   const add = [];
   if (!xml.includes('android.permission.CAMERA')) add.push('    <uses-permission android:name="android.permission.CAMERA" />');
   if (!xml.includes('android.hardware.camera')) add.push('    <uses-feature android:name="android.hardware.camera" android:required="false" />');
+  // Reminders only need ordinary timing. The reminders plugin asks for the exact-alarm permission, which Google
+  // restricts to alarm and calendar apps, so take it out. The app also asks for inexact timing explicitly.
+  if (!xml.includes('xmlns:tools=')) {
+    xml = xml.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
+    add.push('__tools__');
+  }
+  if (!xml.includes('SCHEDULE_EXACT_ALARM')) add.push('    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />');
+  const lines = add.filter((x) => x !== '__tools__');
   if (add.length) {
-    xml = xml.replace(/<\/manifest>/, add.join('\n') + '\n</manifest>');
+    if (lines.length) xml = xml.replace(/<\/manifest>/, lines.join('\n') + '\n</manifest>');
     writeFileSync(manifest, xml);
-    console.log('Android: added camera permission');
-  } else console.log('Android: camera permission already present');
+    console.log('Android: manifest updated (camera permission, exact alarms removed)');
+  } else console.log('Android: manifest already up to date');
 } else console.log('Android: project not found (run "npx cap add android")');
 
 // iOS: Apple rejects an app that asks for the camera or photos without a plain-English reason.
