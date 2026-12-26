@@ -351,6 +351,9 @@ const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||
 const LN=()=>plug('LocalNotifications');
 let REMPERM='unknown',remTimer=null;
 const remHash=k=>{let h=7;for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))|0;return Math.abs(h)%2000000000+1};
+function nudgeFrom(i){return i.sentOn?(i.nudgeSnooze&&i.nudgeSnooze>addDays(i.sentOn,3)?i.nudgeSnooze:addDays(i.sentOn,3)):''}
+function nudgeDue(i){if(i.paidOn||!i.sentOn)return false;const t=today();if(t>i.due)return false;
+  const first=addDays(i.sentOn,3)<i.due?addDays(i.sentOn,3):i.due;return t>=first&&(!i.nudgeSnooze||t>=i.nudgeSnooze)}
 function atHour(dateStr,hour){const d=new Date(dateStr+'T00:00:00');d.setHours(hour,0,0,0);return d}
 function buildReminders(now){
   now=now||new Date();const R_=S.reminders,out=[],H=R_.hour,hide=!R_.details,todayStr=iso(now),tomorrow=addDays(todayStr,1);
@@ -360,6 +363,7 @@ function buildReminders(now){
     add('lic-x-'+d.id,atHour(d.expiry,H),'Expires today',d.title+' ('+who+') expires today.','A licence or certificate expires today.',{view:'lic'})});
   if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn)return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
     add('inv-1-'+i.no,atHour(addDays(i.due,1),H),'Invoice overdue','Invoice #'+i.no+' for '+nm+' ('+amt+') is overdue.','An invoice is overdue. Open TidyMyBiz to follow it up.',{view:'inv',id:i.no});
+    const nf=nudgeFrom(i);if(nf&&nf<=i.due)add('inv-n-'+i.no,atHour(nf,H),'Has your invoice been paid?','Has '+nm+' paid invoice #'+i.no+' ('+amt+')?','Has an invoice been paid? Open TidyMyBiz to check.',{view:'inv',id:i.no});
     add('inv-7-'+i.no,atHour(addDays(i.due,7),H),'Invoice still unpaid','Invoice #'+i.no+' for '+nm+' ('+amt+') is a week overdue.','An invoice is still unpaid a week after it was due.',{view:'inv',id:i.no})});
   if(R_.stock){const low=S.items.filter(needsOrder);if(low.length){let at=atHour(todayStr,H);if(at<=now)at=atHour(tomorrow,H);
     const names=low.slice(0,3).map(i=>i.name).join(', ')+(low.length>3?' and '+(low.length-3)+' more':'');
@@ -394,7 +398,7 @@ function seed(){
    invoices:[
     {no:1001,cust:'c1',desc:'Oven repair and call-out',mode:'add',amt:60000,issued:addDays(t,-26),due:addDays(t,-12),reminders:[]},
     {no:1002,cust:'c2',desc:'Fridge compressor replacement',mode:'add',amt:30000,issued:addDays(t,-17),due:addDays(t,-3),reminders:[addDays(t,-1)]},
-    {no:1003,cust:'c3',desc:'Quarterly equipment service',mode:'incl',amt:198000,issued:addDays(t,-8),due:addDays(t,6),reminders:[]},
+    {no:1003,cust:'c3',desc:'Quarterly equipment service',mode:'incl',amt:198000,issued:addDays(t,-8),sentOn:addDays(t,-4),due:addDays(t,6),reminders:[]},
     {no:1004,cust:'c4',desc:'Switchboard inspection',mode:'add',amt:40000,issued:addDays(t,-12),due:addDays(t,-2),paidOn:addDays(t,-1),reminders:[]},
     {no:1005,cust:'c1',desc:'Coffee machine descale',mode:'incl',amt:27500,issued:addDays(t,-6),due:addDays(t,8),paidOn:t,reminders:[]}],
    expenses:[{id:'e1',desc:'Parts from hardware store',amt:8450,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Fuel',amt:6200,cat:'Vehicle and fuel',date:addDays(t,-3),gst:true},{id:'e3',desc:'Phone plan',amt:6500,cat:'Phone and internet',date:addDays(t,-5),gst:true},{id:'e4',desc:'Public liability insurance',amt:42000,cat:'Insurance',date:addDays(t,-40),gst:false}],staff:[],shifts:[],leave:[],
@@ -409,7 +413,7 @@ function seedStaff(){
   S.profile={type:'staff',name:'Harbour Street Cafe',abn:'51 824 753 556',pay:'Bank transfer: BSB 000-000, account 12345678',gst:true};
   S.customers=[{id:'c1',name:'Foster and Co Offices',contact:'accounts@foster.example'},{id:'c2',name:'Riverside Primary School',contact:'0400 222 333'}];
   S.invoices=[{no:1001,cust:'c1',desc:'Catering for team lunch',mode:'add',amt:48000,issued:addDays(t,-20),due:addDays(t,-6),reminders:[]},
-   {no:1002,cust:'c2',desc:'Morning tea for 40',mode:'add',amt:32000,issued:addDays(t,-9),due:addDays(t,5),reminders:[]},
+   {no:1002,cust:'c2',desc:'Morning tea for 40',mode:'add',amt:32000,issued:addDays(t,-9),sentOn:addDays(t,-4),due:addDays(t,5),reminders:[]},
    {no:1003,cust:'c1',desc:'Breakfast meeting',mode:'incl',amt:19800,issued:addDays(t,-5),due:addDays(t,9),paidOn:t,reminders:[]}];S.nextNo=1004;
   S.expenses=[{id:'e1',desc:'Milk and coffee beans',amt:41200,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Cleaning supplies',amt:12800,cat:'Supplies',date:addDays(t,-3),gst:true}];
   S.staff=[{id:'p1',name:'Ali',rate:2850,emp:'full',hrs:38,start:addDays(t,-140),adjA:0,adjP:0},{id:'p2',name:'Bea',rate:2600,emp:'part',hrs:24,start:addDays(t,-140),adjA:0,adjP:0},{id:'p3',name:'Chen',rate:3120,emp:'casual',hrs:0,start:addDays(t,-140)},{id:'p4',name:'Dana',rate:2400,emp:'part',hrs:12,start:addDays(t,-70),adjA:0,adjP:0}];
@@ -472,12 +476,14 @@ function vToday(){
   const showStart=!S.sample&&!S.hideStart&&tasks.some(x=>!x.d),quiet=fresh&&showStart;
   const start=showStart?`<div class="card"><div class="row"><b>Get started</b><button class="btn small alt" data-a="hidestart" style="min-height:40px">Hide</button></div><p class="mute" style="margin:6px 0 10px">${tasks.filter(x=>x.d).length} of ${tasks.length} done</p>${tasks.map(x=>`<button class="item" style="margin-bottom:8px;min-height:56px" data-a="${x.a}"${x.v?` data-v="${x.v}"`:''}><div class="row"><span>${x.d?'✓ ':''}${esc(x.t)}</span><span class="pill ${x.d?'paid':'open'}">${x.d?'Done':'To do'}</span></div></button>`).join('')}</div>`:'';
   const recs=S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length+S.shifts.length,age=S.created?daysBetween(S.created,today()):99,hasData=!S.sample&&recs>0&&(recs>=5||age>=2),stale=hasData&&(!S.lastBackup||daysBetween(S.lastBackup,today())>=7);
+  const pn=fresh?[]:S.invoices.filter(nudgeDue).sort((a,b)=>(a.sentOn<b.sentOn?-1:a.sentOn>b.sentOn?1:a.no-b.no)),
+  paidNudge=pn.slice(0,2).map(i=>`<div class="card" style="background:var(--amb2);border-color:#f0d9a0"><b>Has ${esc(cust(i.cust).name)} paid invoice #${i.no}?</b><div class="mute">${money(calc(i.amt,i.mode).total)} · sent ${agoText(i.sentOn)}</div><div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="paid" data-id="${i.no}">Yes, mark paid</button><button class="btn small alt" data-a="notyet" data-id="${i.no}">Not yet</button></div></div>`).join('')+(pn.length>2?`<button class="item" data-a="nav" data-v="owed"><div class="mute">+${pn.length-2} more to check. Tap to see all unpaid invoices.</div></button>`:'');
   const nudge=stale?`<button class="item" data-a="nav" data-v="backup" style="background:var(--amb2);border-color:#f0d9a0"><b>Back up your records</b><div class="mute">${S.lastBackup?'Your last backup was '+agoText(S.lastBackup)+'.':'You have not saved a backup yet.'} Tap to save one.</div></button>`:'';
   return wrap(`<header><h1>Today</h1><time class="mute" datetime="${today()}" style="font-size:16px;white-space:nowrap">${dateLine(today())}</time></header>`,`
 ${S.sample?`<div class="banner">This is sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
 <h2>${hello}</h2><p class="mute" style="margin-top:-8px">${esc(p.name)}</p>
 <button class="btn" data-a="new" style="margin-bottom:16px">${ic('plus',20)} New invoice</button>
-${nudge}${start}
+${nudge}${start}${paidNudge}
 ${fresh?'':`<div class="card"><div class="mute">Money owed to you</div><div class="big">${money(T.owed)}</div>
 <div class="mute">${T.nOwed} unpaid ${T.nOwed===1?'invoice':'invoices'}${T.over.length?` · <b style="color:var(--red)">${money(T.overSum)} overdue</b>`:''}</div></div>
 <button class="item" data-a="nav" data-v="money"><div class="mute">Money in this month</div><div class="big" style="font-size:28px">${money(St.inT)}</div><div class="mute">Out ${money(St.outT)} · ${madeLine(St)}</div>${p.gst?`<div class="mute">Set aside for ${REGION.taxName}: <b>${money(Math.max(0,St.gstNet))}</b></div>`:''}</button>
@@ -883,7 +889,7 @@ function vRem(){
   return wrap(topbar('Reminders','more'),`${status}
 <h3>What to remind me about</h3>
 ${row('lic','Licences and certificates','Before one expires, and on the day')}
-${row('inv','Overdue invoices','The day after an invoice is due, and a week later if still unpaid')}
+${row('inv','Overdue invoices','A check a few days after you send one, the day after it is due, and a week later if still unpaid')}
 ${row('stock','Stock to order','The next morning, when something is low or out')}
 ${row('backup','Backing up','A week after your last backup')}
 <h3>Time of day</h3>
@@ -1036,11 +1042,12 @@ const A={
     if(!D.desc.trim())return D.err='Please say what the invoice is for.',render();
     if(!parseCents(D.amt))return D.err='Please enter an amount, like 250 or 250.50.',render();
     D.step=3;D.err=null;render()},
-  send:e=>{const i=draftInv();S.invoices.push(i);S.nextNo++;save();go('sent',{id:i.no,how:e.m})},
+  send:e=>{const i=draftInv();if(e.m==='email'||e.m==='text')i.sentOn=today();S.invoices.push(i);S.nextNo++;save();go('sent',{id:i.no,how:e.m})},
   open:e=>go('inv',{id:+e.id}),
   paid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.paidOn=today();save();showUndo('Marked as paid',before);go(R.view==='inv'?'inv':R.view,R.view==='inv'?{id:i.no}:{})},
   askunpaid:e=>{M={unpaid:+e.id};render()},
-  dounpaid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();delete i.paidOn;M=null;save();showUndo('Marked as not paid',before);render()},
+  notyet:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.nudgeSnooze=addDays(today(),3);save();showUndo('Okay, we will ask again in 3 days',before);render()},
+  dounpaid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();delete i.paidOn;delete i.nudgeSnooze;M=null;save();showUndo('Marked as not paid',before);render()},
   editinv:e=>{const i=S.invoices.find(x=>x.no===+e.id);IE={no:i.no,cust:i.cust,desc:i.desc,amt:(i.amt/100).toFixed(2),mode:i.mode==='none'?'add':i.mode,issued:i.issued,due:i.due,paidOn:i.paidOn||'',err:null};go('invedit',{id:i.no})},
   ieback:()=>go('inv',{id:IE.no}),
   iecust:e=>{IE.cust=e.id;IE.err=null;render()},
