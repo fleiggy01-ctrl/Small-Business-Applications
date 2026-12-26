@@ -64,7 +64,8 @@ textarea{min-height:88px;resize:vertical}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ---------- Region pack: everything Australia-specific lives here (swap for other countries later) ---------- */
-const REGION={code:'AU',currency:'AUD',locale:'en-AU',taxName:'GST',taxRate:0.10,idLabel:'ABN',taxInvoiceTitle:'Tax invoice',plainInvoiceTitle:'Invoice',docTypes:{business:['Public liability insurance','Trade or business licence','Vehicle registration','Food business registration','First aid certificate','White card','Other'],person:['Food safety certificate','First aid certificate','Responsible service of alcohol','Working with children check','White card','Driver licence','Other']},
+const REGION={code:'AU',currency:'AUD',locale:'en-AU',taxName:'GST',taxRate:0.10,idLabel:'ABN',taxInvoiceTitle:'Tax invoice',plainInvoiceTitle:'Invoice',super:{rate:0.12},
+  docTypes:{business:['Public liability insurance','Trade or business licence','Vehicle registration','Food business registration','First aid certificate','White card','Other'],person:['Food safety certificate','First aid certificate','Responsible service of alcohol','Working with children check','White card','Driver licence','Other']},
   leave:{annualWeeks:4,shiftWorkerWeeks:5,personalWeeks:2,fullTimeHours:38,weekdays:5}};
 const PERSONAL="Sick or carer's leave";
 
@@ -235,7 +236,8 @@ function licToday(){
   return`<h3>Licences and certificates</h3><button class="item" data-a="nav" data-v="lic">${att.length?att.slice(0,4).map(x=>`<div class="row" style="margin-bottom:6px"><span><b>${esc(x.d.title)}</b><span class="mute"> · ${esc(licOwner(x.d))}</span></span><span class="pill ${x.st.k}" style="white-space:nowrap">${x.st.short}</span></div>`).join('')+(att.length>4?`<div class="mute">and ${att.length-4} more</div>`:''):`<b>Everything is up to date</b><div class="mute">${all.length} ${all.length===1?'item':'items'} tracked</div>`}</button>`;
 }
 
-const wagesExp=ws=>S.expenses.find(e=>e.wk===ws);
+const wagesExp=ws=>S.expenses.find(e=>e.wk===ws&&e.cat==='Wages');
+const superExp=ws=>S.expenses.find(e=>e.wk===ws&&e.cat==='Super');
 function seed(){
   const t=today();
   S={profile:{type:'solo',name:"Sam's Mobile Repairs",abn:'51 824 753 556',pay:'PayID: sam@samsrepairs.example',gst:true},nextNo:1006,
@@ -381,7 +383,7 @@ function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),how=R.ho
 <div class="stack" style="margin-top:20px"><button class="btn" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div>
 <p class="banner" style="margin-top:20px">Prototype: nothing was actually sent.</p></div>`);}
 
-const CATS=['Supplies','Vehicle and fuel','Tools and equipment','Phone and internet','Insurance','Wages','Other'];
+const CATS=['Supplies','Vehicle and fuel','Tools and equipment','Phone and internet','Insurance','Wages','Super','Other'];
 function vMoney(){
   const d=new Date();d.setDate(1);if(R.last)d.setMonth(d.getMonth()-1);
   const ym=iso(d).slice(0,7),St=stats(ym),p=S.profile;
@@ -458,9 +460,9 @@ function vSheets(){
     return`<button class="item" style="margin:0 0 8px" data-a="tsopen" data-id="${x.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span>${onLeave(x)?'<span class="pill over">On leave</span> ':''}<span class="pill ${x.ok?'paid':'open'}">${x.ok?(x.act?'Changed':x.extra?'Added':'Confirmed'):'To confirm'}</span></span></div><div class="row" style="align-items:flex-start"><span class="mute">${dshort(x.date)} · ${fmtTime(w.start)} – ${fmtTime(w.end)}</span><span style="white-space:nowrap${x.ok?'':';color:var(--mute)'}">${x.ok?hrs(c.paid):hrs(r.paid)+' rostered'}</span></div>${x.act?`<div class="mute" style="font-size:14px">Rostered ${hrs(r.paid)}</div>`:''}</button>`}).join('');
   return wrap(teamHead('Team'),`${teamTabs('sheets')}${weekNav(ws)}
 <div class="card"><div class="mute">Confirmed hours</div><div class="big">${hrs(T.mins)}</div><div>Estimated wage cost <b>${money(T.cost)}</b></div><p class="mute" style="margin:8px 0 0;font-size:14px">Rostered so far: ${hrs(T.rostered)}. An estimate, not pay.</p></div>
-${wagesExp(ws)?`<div class="card" style="background:var(--g2)"><div class="row"><span>Recorded in My money</span><b>${money(wagesExp(ws).amt)}</b></div></div>`:''}
+${wagesExp(ws)?`<div class="card" style="background:var(--g2)"><div class="row"><span>Wages in My money</span><b>${money(wagesExp(ws).amt)}</b></div>${superExp(ws)?`<div class="row" style="margin-top:4px"><span>Super in My money</span><b>${money(superExp(ws).amt)}</b></div>`:''}</div>`:''}
 ${T.pending?`<div class="banner">${T.pending} ${T.pending===1?'shift is':'shifts are'} still to confirm. Tap a shift to check the hours, or confirm them all as rostered.</div>`:''}
-<div class="stack">${T.pending?`<button class="btn" data-a="tsall">Confirm all as rostered</button>`:''}<button class="btn alt" data-a="tsadd">${ic('plus',20)} Add hours not on the roster</button><button class="btn alt" data-a="wagesopen">${wagesExp(ws)?'Update wages in My money':'Add wages to My money'}</button><button class="btn alt" data-a="tsshare">Share summary for payroll</button></div>
+<div class="stack">${T.pending?`<button class="btn" data-a="tsall">Confirm all as rostered</button>`:''}<button class="btn alt" data-a="tsadd">${ic('plus',20)} Add hours not on the roster</button><button class="btn alt" data-a="wagesopen">${wagesExp(ws)?'Update wages and super in My money':'Add wages and super to My money'}</button><button class="btn alt" data-a="tsshare">Share summary for payroll</button></div>
 ${T.by.length?`<h3>Confirmed by person</h3><div class="card">${T.by.map(b=>`<div class="row" style="padding:4px 0"><b>${esc(b.p.name)}</b><span>${hrs(b.mins)} · ${money(b.cost)}</span></div>`).join('')}</div>`:''}
 <h3>Shifts worked</h3>${rows||'<p class="mute">No shifts to confirm yet this week. They appear once the day arrives.</p>'}`);
 }
@@ -527,14 +529,20 @@ ${CD.photo?`<img class="thumb" src="${CD.photo}" alt="Photo of the document"><bu
 ${CD.err?`<p class="err">${esc(CD.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="savelic">Save</button></div></main>`+tabs();
 }
 function vWages(){
-  const ws=WG.ws,hasEx=!!WG.id;
-  return`<header><button class="back" data-a="tsback">‹ Back</button><h1>Wages to My money</h1></header><main>
+  const ws=WG.ws,hasEx=!!WG.id,pct=Math.round(REGION.super.rate*100);
+  return`<header><button class="back" data-a="tsback">‹ Back</button><h1>Wages and super</h1></header><main>
 <div class="card"><div class="mute">${dm(ws)} – ${dm(addDays(ws,6))}</div><div class="mute" style="margin-top:6px">Estimated from confirmed hours</div><div class="big" style="font-size:28px">${money(WG.est)}</div><div class="mute">${hrs(WG.mins)} confirmed${WG.pending?` · <span style="color:var(--amb)">${WG.pending} ${WG.pending===1?'shift':'shifts'} not confirmed yet</span>`:''}</div></div>
-<p class="mute" style="font-size:14px">Enter what you actually paid, or will pay, for these hours. The estimate is hours times each person's hourly rate. It leaves out super, overtime, penalty rates and leave loading, so your payroll figure will usually be higher.</p>
-<label for="w-amt2" style="margin-top:0">Wages to record ($)</label><input id="w-amt2" data-b="WG.amt" value="${esc(WG.amt)}" inputmode="decimal" placeholder="0.00">
+<p class="mute" style="font-size:14px">Enter what you actually paid, or will pay, for these hours. The estimate is hours times each person's hourly rate. It leaves out overtime, penalty rates and leave loading, so your payroll figure will usually be higher.</p>
+<label for="w-amt2" style="margin-top:0">Wages ($)</label><input id="w-amt2" data-b="WG.amt" value="${esc(WG.amt)}" inputmode="decimal" placeholder="0.00">
 <div style="margin-top:8px"><button class="btn small alt" data-a="wagesest">Use the estimate</button></div>
 <label for="w-date">Date paid</label><input id="w-date" type="date" data-b="WG.date" value="${esc(WG.date)}" max="${today()}">
-<p class="mute" style="font-size:14px;margin-top:6px">It will show under My money as "Wages" in Money out. Wages carry no ${REGION.taxName}, so nothing is added to your ${REGION.taxName} figures.</p>
+<h3 style="margin-top:24px">Super</h3>
+<p class="mute" style="font-size:14px;margin-top:0">Super is paid on top of wages, into each person's super fund. The standard rate is ${pct}%. Enter what you paid, or leave it blank to skip it.</p>
+<label for="w-sup" style="margin-top:0">Super ($) <span class="mute">(optional)</span></label><input id="w-sup" data-b="WG.sup" value="${esc(WG.sup)}" inputmode="decimal" placeholder="0.00">
+<div style="margin-top:8px"><button class="btn small alt" data-a="wagessup">Use ${pct}% of wages</button></div>
+<label for="w-sdate">Super paid on</label><input id="w-sdate" type="date" data-b="WG.supDate" value="${esc(WG.supDate)}" max="${today()}">
+<p class="mute" style="font-size:14px;margin-top:6px">${pct}% of wages is a guide only. Super is worked out on ordinary earnings, so it usually leaves out overtime. From 1 July 2026 it is due to reach each fund within 7 business days after each payday. Check your payroll system or the ATO.</p>
+<p class="mute" style="font-size:14px">Wages and super show under My money as separate lines in Money out. Neither carries ${REGION.taxName}.</p>
 ${WG.err?`<p class="err">${esc(WG.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="wagessave">${hasEx?'Update My money':'Add to My money'}</button>${hasEx?'<button class="btn warn" data-a="wagesremove">Remove from My money</button>':''}</div></main>`+tabs();
 }
 function vSoon(){const n={money:['My money','Income, expenses, what to set aside for tax and your cash outlook.'],more:['More','Settings, your business details and help.']}[R.view];
@@ -662,16 +670,26 @@ const A={
   openlic:async e=>{M={lic:e.id};const d=S.docs.find(x=>x.id===e.id);if(d&&d.photo){render();try{M.img=await DB.get('d'+e.id)}catch(err){}M.loaded=true}render()},
   editlic:async e=>{const d=S.docs.find(x=>x.id===e.id);M=null;CD={id:d.id,owner:d.owner,type:d.type,title:d.type==='Other'?d.title:'',num:d.num||'',expiry:d.expiry||'',noexp:!d.expiry,remind:d.remind||30,photo:null,hadPhoto:!!d.photo,err:null};go('licadd',{week:R.week});if(d.photo){try{CD.photo=await DB.get('d'+d.id)}catch(err){}render()}},
   dellic:async e=>{S.docs=S.docs.filter(x=>x.id!==e.id);save();try{await DB.del('d'+e.id)}catch(err){}M=null;toast('Deleted');render()},
-  wagesopen:()=>{const ws=R.week||weekStart(today()),T=tsStats(ws),ex=wagesExp(ws),d=addDays(ws,6);
-    WG={ws,id:ex&&ex.id,est:T.cost,pending:T.pending,mins:T.mins,amt:((ex?ex.amt:T.cost)/100).toFixed(2),date:ex?ex.date:(d>today()?today():d),err:null};go('wages',{week:ws})},
+  wagesopen:()=>{const ws=R.week||weekStart(today()),T=tsStats(ws),ex=wagesExp(ws),sx=superExp(ws),d=addDays(ws,6),date=ex?ex.date:(d>today()?today():d);
+    WG={ws,id:ex&&ex.id,supId:sx&&sx.id,est:T.cost,pending:T.pending,mins:T.mins,amt:((ex?ex.amt:T.cost)/100).toFixed(2),date,
+      sup:sx?(sx.amt/100).toFixed(2):(!ex&&T.cost>0?(Math.round(T.cost*REGION.super.rate)/100).toFixed(2):''),supDate:sx?sx.date:date,err:null};go('wages',{week:ws})},
   wagesest:()=>{WG.amt=(WG.est/100).toFixed(2);WG.err=null;render()},
-  wagessave:()=>{const amt=parseCents(WG.amt);
+  wagessup:()=>{WG.sup=(Math.round(parseCents(WG.amt)*REGION.super.rate)/100).toFixed(2);WG.err=null;render()},
+  wagessave:()=>{const amt=parseCents(WG.amt),blank=!String(WG.sup||'').trim(),sup=blank?0:parseCents(WG.sup);
     if(!amt)return WG.err='Please enter the wages amount, like 1250 or 1250.50.',render();
     if(!WG.date)return WG.err='Please pick the day they were paid.',render();
     if(WG.date>today())return WG.err='That day is in the future.',render();
-    const rec={id:WG.id||'e'+Date.now(),desc:'Wages: '+dm(WG.ws)+' – '+dm(addDays(WG.ws,6)),amt,cat:'Wages',date:WG.date,gst:false,receipt:false,wk:WG.ws},i=S.expenses.findIndex(x=>x.id===rec.id);
-    if(i>=0)S.expenses[i]=rec;else S.expenses.push(rec);save();toast(WG.id?'My money updated':'Wages added to My money');go('sheets',{week:WG.ws})},
-  wagesremove:()=>{S.expenses=S.expenses.filter(x=>x.id!==WG.id);save();toast('Removed from My money');go('sheets',{week:WG.ws})},
+    if(!blank&&!sup)return WG.err='Super must be an amount like 150 or 150.50. Leave it blank to skip it.',render();
+    if(sup&&!WG.supDate)return WG.err='Please pick the day the super was paid.',render();
+    if(sup&&WG.supDate>today())return WG.err='The super date is in the future.',render();
+    const range=dm(WG.ws)+' – '+dm(addDays(WG.ws,6)),
+      w={id:WG.id||'e'+Date.now(),desc:'Wages: '+range,amt,cat:'Wages',date:WG.date,gst:false,receipt:false,wk:WG.ws},wi=S.expenses.findIndex(x=>x.id===w.id);
+    if(wi>=0)S.expenses[wi]=w;else S.expenses.push(w);
+    if(sup){const sp={id:WG.supId||'e'+Date.now()+'s',desc:'Super: '+range,amt:sup,cat:'Super',date:WG.supDate,gst:false,receipt:false,wk:WG.ws},si=S.expenses.findIndex(x=>x.id===sp.id);
+      if(si>=0)S.expenses[si]=sp;else S.expenses.push(sp)}
+    else if(WG.supId)S.expenses=S.expenses.filter(x=>x.id!==WG.supId);
+    save();toast(WG.id?'My money updated':(sup?'Wages and super added to My money':'Wages added to My money'));go('sheets',{week:WG.ws})},
+  wagesremove:()=>{S.expenses=S.expenses.filter(x=>!(x.wk===WG.ws&&(x.cat==='Wages'||x.cat==='Super')));save();toast('Removed from My money');go('sheets',{week:WG.ws})},
   tnav:e=>go(e.v,{week:R.week}),
   tsopen:e=>{const x=S.shifts.find(q=>q.id===e.id),w=workedOf(x);TS={id:x.id,start:w.start,end:w.end,brk:w.brk||0,err:null};go('tsedit',{week:R.week})},
   tsback:()=>go('sheets',{week:R.week}),
