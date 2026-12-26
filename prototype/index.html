@@ -100,7 +100,7 @@ const ic=(n,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill=
 
 /* ---------- State ---------- */
 let S=JSON.parse(localStorage.getItem(KEY)||'null');
-if(S){S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];
+if(S){S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];S.items=S.items||[];S.supps=S.supps||[];S.moves=S.moves||[];
   S.staff.forEach(q=>{if(!q.emp){const tr=(q.open||0)>0||(q.accr||0)>0;q.emp=tr?'full':'casual';q.hrs=tr?38:0;q.start=q.asOf||today();q.adjA=q.open||0;q.adjP=0;delete q.open;delete q.accr;delete q.asOf}});
   S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});}
 let R={view:S?'today':'welcome'};   // current screen
@@ -114,6 +114,9 @@ let TS=null;                         // timesheet edit draft
 let LV=null;                         // leave draft
 let CD=null;                         // licence draft
 let WG=null;                         // wages-to-expense draft
+let IT=null;                         // stock item draft
+let MV=null;                         // stock movement draft
+let SP=null;                         // supplier draft
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const cust=id=>S.customers.find(c=>c.id===id);
 
@@ -238,6 +241,35 @@ function licToday(){
 
 const wagesExp=ws=>S.expenses.find(e=>e.wk===ws&&e.cat==='Wages');
 const superExp=ws=>S.expenses.find(e=>e.wk===ws&&e.cat==='Super');
+/* ---------- Stock and suppliers ---------- */
+const fq=n=>String(Math.round(n*100)/100);
+const itemSt=i=>i.qty<=0?{k:'over',short:'Out',rank:0}:(i.qty<=(i.low||0)?{k:'open',short:'Low',rank:1}:{k:'paid',short:'OK',rank:2});
+const needsOrder=i=>itemSt(i).rank<=1&&!i.ordered;
+const suggest=i=>i.order>0?i.order:Math.max(1,Math.ceil((i.low||0)*2-i.qty));
+const suppName=id=>{const q=S.supps.find(x=>x.id===id);return q?q.name:''};
+const stockTabs=cur=>`<div class="choices three" style="margin-bottom:12px">${[['stock','Items'],['order','Order list'],['supp','Suppliers']].map(([v,l])=>`<button class="choice ${cur===v?'on':''}" data-a="snav" data-v="${v}">${l}</button>`).join('')}</div>`;
+const orderLine=i=>'- '+(i.unit&&i.unit!=='each'?i.name+': '+fq(suggest(i))+' '+i.unit:i.name+' × '+fq(suggest(i)));
+function orderText(key){
+  const list=S.items.filter(i=>needsOrder(i)&&(i.supp||'none')===key),nm=key==='none'?'':suppName(key);
+  return (nm?'Hi '+nm+', could I please order:':'Order list:')+'\n'+list.map(orderLine).join('\n')+(nm?'\n\nThanks, '+S.profile.name:'');
+}
+function stockToday(){
+  if(!S.items.length)return`<h3>Stock</h3><button class="item" data-a="nav" data-v="stock"><b>Keep track of stock</b><div class="mute">Add what you keep on hand and see what is running low.</div></button>`;
+  const low=S.items.filter(needsOrder).sort((a,b)=>itemSt(a).rank-itemSt(b).rank);
+  return`<h3>Stock</h3><button class="item" data-a="nav" data-v="stock">${low.length?low.slice(0,3).map(i=>`<div class="row" style="margin-bottom:6px"><span><b>${esc(i.name)}</b><span class="mute"> · ${fq(i.qty)} left</span></span><span class="pill ${itemSt(i).k}">${itemSt(i).short}</span></div>`).join('')+(low.length>3?`<div class="mute">and ${low.length-3} more to order</div>`:''):`<b>Stock looks fine</b><div class="mute">${S.items.length} ${S.items.length===1?'item':'items'} tracked</div>`}</button>`;
+}
+function addDemoStock(kind){
+  const t=today(),mk=(id,name,unit,qty,low,order,supp,cost,ordered)=>({id,name,unit,qty,low,order,supp,cost,ordered:ordered||''});
+  if(kind==='solo'){
+    S.supps=[{id:'u1',name:'Trade Supplies Co',contact:'0412 345 678',note:'Pipes and fittings. Order by 2 pm for next-day pickup.'},{id:'u2',name:'Hardware Direct',contact:'orders@hardwaredirect.example',note:''}];
+    S.items=[mk('i1','Copper pipe 15mm (3 m)','each',14,10,20,'u1',2450),mk('i2','Pipe fittings pack','pack',3,5,10,'u1',1850),mk('i3','Thread tape','each',0,4,12,'u2',350),mk('i4','Silicone sealant','each',6,3,6,'u2',1295)];
+  }else{
+    S.supps=[{id:'u1',name:'Dairy Fresh',contact:'0400 111 222',note:'Delivers Tuesday and Friday.'},{id:'u2',name:'Bean Merchants',contact:'orders@beanmerchants.example',note:''},{id:'u3',name:'Packaging Plus',contact:'0400 333 444',note:''}];
+    S.items=[mk('i1','Milk 2L','each',8,10,24,'u1',320),mk('i2','Coffee beans 1kg','kg',3,4,10,'u2',2800,addDays(t,-2)),mk('i3','Takeaway cups (sleeve of 50)','sleeve',0,3,12,'u3',950),mk('i4','Sugar sachets (box)','box',12,5,10,'u3',600),mk('i5','Napkins (pack)','pack',6,4,10,'u3',450)];
+  }
+  S.moves=[{id:'m1',item:'i1',type:'out',qty:4,delta:-4,date:addDays(t,-1)},{id:'m2',item:'i1',type:'in',qty:24,delta:24,date:addDays(t,-4)},{id:'m3',item:'i3',type:'out',qty:2,delta:-2,date:addDays(t,-2)}];
+}
+
 function seed(){
   const t=today();
   S={profile:{type:'solo',name:"Sam's Mobile Repairs",abn:'51 824 753 556',pay:'PayID: sam@samsrepairs.example',gst:true},nextNo:1006,
@@ -250,6 +282,7 @@ function seed(){
     {no:1005,cust:'c1',desc:'Coffee machine descale',mode:'incl',amt:27500,issued:addDays(t,-6),due:addDays(t,8),paidOn:t,reminders:[]}],
    expenses:[{id:'e1',desc:'Parts from hardware store',amt:8450,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Fuel',amt:6200,cat:'Vehicle and fuel',date:addDays(t,-3),gst:true},{id:'e3',desc:'Phone plan',amt:6500,cat:'Phone and internet',date:addDays(t,-5),gst:true},{id:'e4',desc:'Public liability insurance',amt:42000,cat:'Insurance',date:addDays(t,-40),gst:false}],staff:[],shifts:[],leave:[],
    docs:[{id:'d1',owner:'biz',type:'Public liability insurance',title:'Public liability insurance',num:'PL-48213',expiry:addDays(t,20),remind:30},{id:'d2',owner:'biz',type:'Trade or business licence',title:'Electrical contractor licence',num:'EC-77120',expiry:addDays(t,300),remind:60},{id:'d3',owner:'biz',type:'Vehicle registration',title:'Van registration',num:'1ABC-234',expiry:addDays(t,-5),remind:30},{id:'d4',owner:'biz',type:'White card',title:'White card',num:'',expiry:'',remind:30}]};
+  addDemoStock('solo');
   save();
 }
 
@@ -270,9 +303,10 @@ function seedStaff(){
   S.shifts.forEach(x=>{if(x.date>=t)return;const d=dn(x.date)-dn(ws);if(d<=1)x.ok=true;if(x.id==='s4'){x.ok=true;x.act={start:'06:30',end:'15:00',brk:30}}});
   S.docs=[{id:'d1',owner:'biz',type:'Food business registration',title:'Food business registration',num:'FB-20931',expiry:addDays(t,120),remind:60},{id:'d2',owner:'biz',type:'Public liability insurance',title:'Public liability insurance',num:'PL-55110',expiry:addDays(t,25),remind:30},
     {id:'d3',owner:'p1',type:'Food safety certificate',title:'Food safety certificate',num:'',expiry:addDays(t,400),remind:60},{id:'d4',owner:'p2',type:'Responsible service of alcohol',title:'Responsible service of alcohol',num:'RSA-3381',expiry:addDays(t,10),remind:30},{id:'d5',owner:'p3',type:'First aid certificate',title:'First aid certificate',num:'',expiry:addDays(t,-12),remind:30},{id:'d6',owner:'p4',type:'Food safety certificate',title:'Food safety certificate',num:'',expiry:addDays(t,60),remind:30}];
+  addDemoStock('cafe');
   save();
 }
-const tg=v=>{const g={owed:['owed','inv','wiz','sent'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:[]};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
+const tg=v=>{const g={owed:['owed','inv','wiz','sent'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
 const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money']];if(S.profile.type==='staff')base.push(['team','team','Team']);base.push(['more','dots','More']);
   return `<nav class="tabs" aria-label="Main">${base.map(([v,i,l])=>`<button data-a="nav" data-v="${v}" class="${R.view===v||tg(v).includes(R.view)?'on':''}"><b>${ic(i)}</b>${l}</button>`).join('')}</nav>`};
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
@@ -324,7 +358,7 @@ function vToday(){
 ${attention.length?attention.map(i=>`<div class="card"><div class="row"><b>${esc(cust(i.cust).name)}</b><span class="pill over">${status(i).label}</span></div>
 <div class="mute">#${i.no} · ${money(calc(i.amt,i.mode).total)}${i.reminders.length?' · reminded '+reminded(i):''}</div>
 <div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="remind" data-id="${i.no}">Send reminder</button><button class="btn small alt" data-a="paid" data-id="${i.no}">Mark paid</button></div></div>`).join(''):`<div class="card"><b>All clear</b><div class="mute">Nobody is overdue right now.</div></div>`}
-${p.type==='staff'?teamToday():''}${licToday()}`);
+${p.type==='staff'?teamToday():''}${licToday()}${stockToday()}`);
 }
 function teamToday(){
   if(!S.staff.length)return`<h3>Your team</h3><button class="item" data-a="nav" data-v="people"><b>Add your team</b><div class="mute">Add your people to start rostering and see estimated hours.</div></button>`;
@@ -545,8 +579,72 @@ function vWages(){
 <p class="mute" style="font-size:14px">Wages and super show under My money as separate lines in Money out. Neither carries ${REGION.taxName}.</p>
 ${WG.err?`<p class="err">${esc(WG.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="wagessave">${hasEx?'Update My money':'Add to My money'}</button>${hasEx?'<button class="btn warn" data-a="wagesremove">Remove from My money</button>':''}</div></main>`+tabs();
 }
+function vStock(){
+  const L=S.items,now=L.filter(needsOrder),ord=L.filter(i=>itemSt(i).rank<=1&&i.ordered),ok=L.filter(i=>itemSt(i).rank===2),val=L.reduce((n,i)=>n+Math.round(Math.max(0,i.qty)*(i.cost||0)),0);
+  const row=i=>{const st=itemSt(i),od=i.ordered&&st.rank<=1;return`<button class="item" data-a="openitem" data-id="${i.id}"><div class="row"><b>${esc(i.name)}</b><span class="pill ${od?'paid':st.k}" style="white-space:nowrap">${od?'Ordered':st.short}</span></div><div class="mute">${fq(i.qty)} ${esc(i.unit||'')}${i.low?' · order at '+fq(i.low):''}${suppName(i.supp)?' · '+esc(suppName(i.supp)):''}</div></button>`};
+  const grp=(t,l)=>l.length?`<h3>${t}</h3>${l.map(row).join('')}`:'';
+  return wrap(topbar('Stock and suppliers','more'),`${stockTabs('stock')}
+${L.length?`<div class="row" style="gap:8px;align-items:stretch;margin-bottom:12px"><div class="card" style="flex:1;margin:0"><div class="mute">To order</div><b style="font-size:26px;color:${now.length?'var(--red)':'var(--ink)'}">${now.length}</b></div><div class="card" style="flex:1;margin:0"><div class="mute">Ordered</div><b style="font-size:26px">${ord.length}</b></div><div class="card" style="flex:1;margin:0"><div class="mute">OK</div><b style="font-size:26px">${ok.length}</b></div></div>${val?`<p class="mute" style="margin:0 0 12px">Stock on hand is worth about <b>${money(val)}</b> (items with a cost).</p>`:''}`:`<div class="card"><b>Nothing here yet</b><p class="mute" style="margin:6px 0 0">Add the things you keep on hand. Tell the app when you use some or get more, and it will show what is running low.</p></div>`}
+<button class="btn" data-a="newitem">${ic('plus',20)} Add an item</button>${grp('Order now',now)}${grp('Already ordered',ord)}${grp('OK',ok)}`);
+}
+function vOrder(){
+  const now=S.items.filter(needsOrder),ord=S.items.filter(i=>itemSt(i).rank<=1&&i.ordered),groups={};
+  now.forEach(i=>{const k=i.supp&&suppName(i.supp)?i.supp:'none';(groups[k]=groups[k]||[]).push(i)});
+  const keys=Object.keys(groups).sort((a,b)=>a==='none'?1:b==='none'?-1:suppName(a).localeCompare(suppName(b)));
+  const cards=keys.map(k=>{const l=groups[k],est=l.reduce((n,i)=>n+(i.cost?Math.round(suggest(i)*i.cost):0),0);
+    return`<div class="card"><div class="row"><b>${k==='none'?'No supplier set':esc(suppName(k))}</b><span class="mute">${l.length} ${l.length===1?'item':'items'}</span></div>${l.map(i=>`<div class="row" style="margin-top:6px"><span>${esc(i.name)}</span><b style="white-space:nowrap">${fq(suggest(i))} ${esc(i.unit||'')}</b></div>`).join('')}${est?`<div class="mute" style="margin-top:8px">About ${money(est)} (items with a cost)</div>`:''}
+<div class="stack" style="margin-top:12px"><button class="btn" data-a="ordertext" data-id="${k}">Copy order message</button><button class="btn alt" data-a="ordermark" data-id="${k}">Mark all as ordered</button></div></div>`}).join('');
+  return wrap(topbar('Stock and suppliers','more'),`${stockTabs('order')}${cards||`<div class="card"><b>Nothing to order</b><p class="mute" style="margin:6px 0 0">${S.items.length?'Everything is above its order level.':'Add some items first.'}</p></div>`}
+${ord.length?`<h3>Already ordered</h3>${ord.map(i=>`<button class="item" data-a="openitem" data-id="${i.id}"><div class="row"><b>${esc(i.name)}</b><span class="pill paid">Ordered</span></div><div class="mute">${esc(suppName(i.supp)||'No supplier')} · ordered ${daysBetween(i.ordered,today())===0?'today':daysBetween(i.ordered,today())+' days ago'} · open it and tap "Got more" when it arrives</div></button>`).join('')}`:''}
+<p class="mute" style="font-size:14px;margin-top:16px">Suggested amounts use your usual order amount, or enough to get back to double the order level.</p>`);
+}
+function vSupp(){
+  const list=S.supps.map(q=>{const n=S.items.filter(i=>i.supp===q.id).length;return`<button class="item" data-a="opensupp" data-id="${q.id}"><div class="row"><b>${esc(q.name)}</b><span class="mute">${n} ${n===1?'item':'items'}</span></div><div class="mute">${esc(q.contact||'No contact details')}</div></button>`}).join('');
+  return wrap(topbar('Stock and suppliers','more'),`${stockTabs('supp')}<button class="btn" data-a="newsupp">${ic('plus',20)} Add a supplier</button><div style="margin-top:12px">${list||'<p class="mute">No suppliers yet.</p>'}</div>`);
+}
+function vSuppAdd(){
+  return`<header><button class="back" data-a="snav" data-v="supp">‹ Back</button><h1>${SP.id?'Edit supplier':'Add supplier'}</h1></header><main>
+<label for="s-name" style="margin-top:0">Name</label><input id="s-name" data-b="SP.name" value="${esc(SP.name)}" autocomplete="off">
+<label for="s-con">Phone or email <span class="mute">(optional)</span></label><input id="s-con" data-b="SP.contact" value="${esc(SP.contact)}" placeholder="So you can call or message them">
+<label for="s-note">Notes <span class="mute">(optional)</span></label><textarea id="s-note" data-b="SP.note" placeholder="e.g. Delivers Tuesday and Friday">${esc(SP.note)}</textarea>
+${SP.err?`<p class="err">${esc(SP.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="savesupp">Save supplier</button></div></main>`+tabs();
+}
+function vItemAdd(){
+  return`<header><button class="back" data-a="itemback">‹ Back</button><h1>${IT.id?'Edit item':'Add item'}</h1></header><main>
+<label for="i-name" style="margin-top:0">What is it?</label><input id="i-name" data-b="IT.name" value="${esc(IT.name)}" placeholder="e.g. Milk 2L" autocomplete="off">
+<label for="i-unit">Counted in</label><input id="i-unit" data-b="IT.unit" value="${esc(IT.unit)}" placeholder="each, kg, boxes…"><div class="choices four" style="margin-top:8px">${['each','kg','L','box'].map(u=>`<button class="choice" data-a="iunit" data-v="${u}">${u}</button>`).join('')}</div>
+<label for="i-qty">How many do you have now?</label><input id="i-qty" data-b="IT.qty" value="${esc(IT.qty)}" inputmode="decimal" placeholder="0">
+<label for="i-low">Order more when it gets down to <span class="mute">(optional)</span></label><input id="i-low" data-b="IT.low" value="${esc(IT.low)}" inputmode="decimal" placeholder="e.g. 5">
+<label for="i-ord">Usual amount to order <span class="mute">(optional)</span></label><input id="i-ord" data-b="IT.order" value="${esc(IT.order)}" inputmode="decimal" placeholder="e.g. 12">
+<label for="i-cost">Cost of one ($) <span class="mute">(optional)</span></label><input id="i-cost" data-b="IT.cost" value="${esc(IT.cost)}" inputmode="decimal" placeholder="0.00">
+<label>Supplier <span class="mute">(optional)</span></label>${S.supps.length?`<div class="choices"><button class="choice ${!IT.supp?'on':''}" data-a="isupp" data-id="">None</button>${S.supps.map(q=>`<button class="choice ${IT.supp===q.id?'on':''}" data-a="isupp" data-id="${q.id}">${esc(q.name)}</button>`).join('')}</div>`:`<p class="mute" style="margin:0">No suppliers yet. Add them under the Suppliers tab and come back to link them.</p>`}
+${IT.err?`<p class="err">${esc(IT.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="saveitem">Save item</button></div></main>`+tabs();
+}
+function vItem(){
+  const i=S.items.find(x=>x.id===R.id);if(!i)return vStock();
+  const st=itemSt(i),mv=S.moves.filter(m=>m.item===i.id).sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id)).slice(0,8),od=i.ordered&&st.rank<=1;
+  const mvLine=m=>`<div class="row" style="padding:4px 0"><span class="mute">${fmtDate(m.date)} · ${m.type==='in'?'Got more':m.type==='out'?'Used':'Counted'}</span><b>${m.type==='count'?fq(m.qty)+' '+esc(i.unit||'')+' (was '+fq(m.qty-m.delta)+')':(m.delta>0?'+':'−')+fq(Math.abs(m.delta))}</b></div>`;
+  return`<header><button class="back" data-a="snav" data-v="stock">‹ Back</button><h1>${esc(i.name)}</h1></header><main>
+<div class="card"><div class="row"><div class="mute">On hand</div><span class="pill ${od?'paid':st.k}">${od?'Ordered':st.short}</span></div><div class="big">${fq(i.qty)} <span style="font-size:20px;font-weight:600">${esc(i.unit||'')}</span></div>${i.low?`<div class="mute">Order more when it gets down to ${fq(i.low)}</div>`:''}${od?`<div class="mute">Ordered ${daysBetween(i.ordered,today())===0?'today':daysBetween(i.ordered,today())+' days ago'}</div>`:''}</div>
+<div class="choices three"><button class="choice" data-a="move" data-t="out" data-id="${i.id}">Used some</button><button class="choice" data-a="move" data-t="in" data-id="${i.id}">Got more</button><button class="choice" data-a="move" data-t="count" data-id="${i.id}">Count</button></div>
+<div class="card" style="margin-top:12px"><div class="row"><span class="mute">Supplier</span><b>${esc(suppName(i.supp)||'None')}</b></div>${i.order?`<div class="row"><span class="mute">Usual order</span><b>${fq(i.order)} ${esc(i.unit||'')}</b></div>`:''}${i.cost?`<div class="row"><span class="mute">Cost of one</span><b>${money(i.cost)}</b></div><div class="row"><span class="mute">Worth</span><b>${money(Math.round(Math.max(0,i.qty)*i.cost))}</b></div>`:''}</div>
+${mv.length?`<h3>Recent changes</h3><div class="card">${mv.map(mvLine).join('')}</div>`:''}
+<div class="stack" style="margin-top:16px">${od?'<button class="btn alt" data-a="unorder" data-id="'+i.id+'">I have not ordered it after all</button>':''}<button class="btn alt" data-a="edititem" data-id="${i.id}">Edit item</button><button class="btn warn" data-a="askdelitem" data-id="${i.id}">Delete item</button></div></main>`+tabs();
+}
+function vMove(){
+  const i=S.items.find(x=>x.id===MV.item),t=MV.type,title=t==='out'?'Used some':t==='in'?'Got more':'Count';
+  return`<header><button class="back" data-a="mvback">‹ Back</button><h1>${title}</h1></header><main>
+<div class="card"><b>${esc(i.name)}</b><div class="mute">You have ${fq(i.qty)} ${esc(i.unit||'')} now</div></div>
+<label style="margin-top:0" for="m-qty">${t==='out'?'How many did you use?':t==='in'?'How many did you get?':'How many are there now?'}</label>
+<div class="row" style="gap:8px"><button class="btn alt" style="width:72px" data-a="mvstep" data-v="-1" aria-label="One less">−</button><input id="m-qty" data-b="MV.qty" value="${esc(MV.qty)}" inputmode="decimal" style="text-align:center;font-size:26px;font-weight:700"><button class="btn alt" style="width:72px" data-a="mvstep" data-v="1" aria-label="One more">+</button></div>
+${t==='in'?`<label for="m-cost">What did it cost in total? ($) <span class="mute">(optional)</span></label><input id="m-cost" data-b="MV.cost" value="${esc(MV.cost)}" inputmode="decimal" placeholder="0.00">
+${S.profile.gst?`<label>Did that price include ${REGION.taxName}?</label><div class="choices"><button class="choice ${MV.gst?'on':''}" data-a="mvgst" data-v="1">Yes</button><button class="choice ${!MV.gst?'on':''}" data-a="mvgst" data-v="0">No / not sure</button></div>`:''}
+<p class="mute" style="margin-top:6px;font-size:14px">If you enter a cost, it is added to My money as a Supplies expense and the cost of one is updated.</p>`:''}
+${t==='count'?`<p class="mute" style="font-size:14px">Use this after a stocktake, to fix the number if it is wrong.</p>`:''}
+${MV.err?`<p class="err">${esc(MV.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="mvsave">Save</button></div></main>`+tabs();
+}
 function vSoon(){const n={money:['My money','Income, expenses, what to set aside for tax and your cash outlook.'],more:['More','Settings, your business details and help.']}[R.view];
-  return wrap(topbar(n[0]),`<div class="card soon"><b>Coming next</b><p class="mute">${n[1]}</p></div>${R.view==='more'?`<div class="stack"><button class="btn" data-a="nav" data-v="lic">${ic('clip',20)} Licences and certificates</button><button class="btn alt" data-a="settype">${S.profile.type==='staff'?'Switch to "Just me"':'Switch to "I have staff"'}</button><button class="btn alt" data-a="demo">Reload sample data: just me</button><button class="btn alt" data-a="demostaff">Reload sample data: business with staff</button><button class="btn warn" data-a="reset">Start again from the beginning</button></div>`:''}`);}
+  return wrap(topbar(n[0]),`<div class="card soon"><b>Coming next</b><p class="mute">${n[1]}</p></div>${R.view==='more'?`<div class="stack"><button class="btn" data-a="nav" data-v="stock">Stock and suppliers</button><button class="btn" data-a="nav" data-v="lic">${ic('clip',20)} Licences and certificates</button><button class="btn alt" data-a="settype">${S.profile.type==='staff'?'Switch to "Just me"':'Switch to "I have staff"'}</button><button class="btn alt" data-a="demo">Reload sample data: just me</button><button class="btn alt" data-a="demostaff">Reload sample data: business with staff</button><button class="btn warn" data-a="reset">Start again from the beginning</button></div>`:''}`);}
 
 function vExpModal(){const e=S.expenses.find(x=>x.id===M.exp);if(!e)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Expense"><div class="sheet"><h2>${esc(e.desc)}</h2><p class="mute">${money(e.amt)} · ${esc(e.cat)} · ${fmtDate(e.date)}</p>
@@ -563,19 +661,24 @@ function vCopyModal(){const ws=R.week||weekStart(today()),n=weekStats(ws).list.l
 <div class="stack"><button class="btn" data-a="docopy">Copy shifts</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 function vLeaveModal(){const l=S.leave.find(x=>x.id===M.leave);if(!l)return'';const p=person(l.staff);
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Leave"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${esc(l.type)}<br>${fmtDate(l.from)}${l.from===l.to?'':' to '+fmtDate(l.to)}<br>${hh(l.hours)}</p><div class="stack"><button class="btn warn" data-a="dellv" data-id="${l.id}">Delete this leave</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
-function vShareModal(){return`<div class="modal" role="dialog" aria-modal="true" aria-label="Summary for payroll"><div class="sheet"><h2>Summary for payroll</h2><p class="mute">Copy this into an email, message or your payroll software.</p><textarea id="share-t" readonly rows="10" style="font-size:15px">${esc(M.text)}</textarea><div class="stack" style="margin-top:12px"><button class="btn" data-a="copytext">Copy</button>${navigator.share?'<button class="btn alt" data-a="sharetext">Share…</button>':''}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+function vShareModal(){return`<div class="modal" role="dialog" aria-modal="true" aria-label="Copy and share"><div class="sheet"><h2>${esc(M.title||'Summary for payroll')}</h2><p class="mute">${esc(M.intro||'Copy this into an email, message or your payroll software.')}</p><textarea id="share-t" readonly rows="10" style="font-size:15px">${esc(M.text)}</textarea><div class="stack" style="margin-top:12px"><button class="btn" data-a="copytext">Copy</button>${navigator.share?'<button class="btn alt" data-a="sharetext">Share…</button>':''}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vLicModal(){const d=S.docs.find(x=>x.id===M.lic);if(!d)return'';const st=licStatus(d);
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Licence"><div class="sheet"><h2>${esc(d.title)}</h2><p class="mute">${esc(licOwner(d))}${d.num?'<br>'+esc(d.num):''}<br>${st.line.charAt(0).toUpperCase()+st.line.slice(1)}</p>
 ${d.photo?(M.img?`<img class="thumb" style="max-height:340px" src="${M.img}" alt="Photo of the document">`:(M.loaded?'<p class="mute">The photo could not be found on this device.</p>':'<p class="mute">Loading photo…</p>')):''}
 <div class="stack"><button class="btn" data-a="editlic" data-id="${d.id}">Edit or enter the new expiry date</button><button class="btn warn" data-a="dellic" data-id="${d.id}">Delete</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
-function vModal(){if(!M)return'';if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
+function vSuppModal(){const q=S.supps.find(x=>x.id===M.supp);if(!q)return'';const its=S.items.filter(i=>i.supp===q.id),c=q.contact||'',link=/@/.test(c)?`<a class="btn" href="mailto:${esc(c)}">Email ${esc(q.name)}</a>`:(c?`<a class="btn" href="tel:${esc(c.replace(/[^+\d]/g,''))}">Call ${esc(c)}</a>`:'');
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Supplier"><div class="sheet"><h2>${esc(q.name)}</h2><p class="mute">${esc(c)||'No contact details'}${q.note?'<br>'+esc(q.note):''}</p>${its.length?`<p class="mute">Supplies: ${its.map(i=>esc(i.name)).join(', ')}</p>`:''}
+<div class="stack">${link}<button class="btn alt" data-a="editsupp" data-id="${q.id}">Edit</button><button class="btn warn" data-a="delsupp" data-id="${q.id}">Delete supplier</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+function vDelItemModal(){const i=S.items.find(x=>x.id===M.delitem);if(!i)return'';
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete item"><div class="sheet"><h2>Delete ${esc(i.name)}?</h2><p class="mute">Its history is deleted too. This cannot be undone.</p><div class="stack"><button class="btn warn" data-a="delitem" data-id="${i.id}">Delete item</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
+function vModal(){if(!M)return'';if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
   const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':''}Let me know if you have any questions. Thanks, ${S.profile.name}`;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Send a reminder"><div class="sheet"><h2>Send a friendly reminder</h2><p class="mute">To ${esc(c.name)} · ${esc(c.contact)}</p>
 <div class="doc" style="margin-bottom:14px">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
 function render(){
-  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,more:vSoon}[v];
+  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSoon}[v];
   document.getElementById('app').innerHTML=V()+vModal();
   window.scrollTo(0,0);
 }
@@ -593,7 +696,7 @@ const A={
   finish:()=>{
     if(!F.name.trim()){F.err='Please enter your business name.';return render()}
     if(F.abn&&F.abn.replace(/\s/g,'').length!==11){F.err='An '+REGION.idLabel+' has 11 digits. Leave it blank if you do not have it handy.';return render()}
-    S={profile:{type:F.type,name:F.name.trim(),abn:F.abn.trim(),pay:F.pay.trim(),gst:F.gst},nextNo:1001,customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[],docs:[]};save();go('today')},
+    S={profile:{type:F.type,name:F.name.trim(),abn:F.abn.trim(),pay:F.pay.trim(),gst:F.gst},nextNo:1001,customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[],docs:[],items:[],supps:[],moves:[]};save();go('today')},
   new:()=>{D={step:1,cust:null,desc:'',amt:'',mode:'add',days:14,addNew:!S.customers.length};go('wiz')},
   addc:()=>{D.addNew=true;render()},
   pickc:e=>{D.cust=e.id;D.step=2;D.err=null;render()},
@@ -690,6 +793,48 @@ const A={
     else if(WG.supId)S.expenses=S.expenses.filter(x=>x.id!==WG.supId);
     save();toast(WG.id?'My money updated':(sup?'Wages and super added to My money':'Wages added to My money'));go('sheets',{week:WG.ws})},
   wagesremove:()=>{S.expenses=S.expenses.filter(x=>!(x.wk===WG.ws&&(x.cat==='Wages'||x.cat==='Super')));save();toast('Removed from My money');go('sheets',{week:WG.ws})},
+  snav:e=>go(e.v),
+  newitem:()=>{IT={name:'',unit:'each',qty:'',low:'',order:'',cost:'',supp:'',err:null};go('itemadd')},
+  iunit:e=>{IT.unit=e.v;IT.err=null;render()},
+  isupp:e=>{IT.supp=e.id||'';render()},
+  itemback:()=>IT.id?go('item',{id:IT.id}):go('stock'),
+  saveitem:()=>{
+    const num=v=>{const x=String(v==null?'':v).trim();if(!x)return 0;const n=Number(x);return isFinite(n)&&n>=0?n:NaN},qty=num(IT.qty),low=num(IT.low),ord=num(IT.order);
+    if(!IT.name.trim())return IT.err='Please say what it is.',render();
+    if(isNaN(qty))return IT.err='How many you have must be a number, like 12 or 2.5.',render();
+    if(isNaN(low)||isNaN(ord))return IT.err='The order level and usual order must be numbers, like 5 or 12.',render();
+    const cb=String(IT.cost||'').trim(),cost=cb?parseCents(IT.cost):0;if(cb&&!cost)return IT.err='The cost must be an amount like 2.50.',render();
+    const rec={name:IT.name.trim(),unit:(IT.unit||'').trim()||'each',qty:Math.round(qty*100)/100,low,order:ord,supp:IT.supp||'',cost};
+    if(IT.id){const i=S.items.find(x=>x.id===IT.id);if(Math.abs(i.qty-rec.qty)>1e-9)S.moves.push({id:'m'+Date.now(),item:i.id,type:'count',qty:rec.qty,delta:Math.round((rec.qty-i.qty)*100)/100,date:today()});Object.assign(i,rec);save();toast('Changes saved');go('item',{id:i.id})}
+    else{const id='i'+Date.now();S.items.push({id,...rec,ordered:''});save();toast('Item added');go('stock')}},
+  openitem:e=>go('item',{id:e.id}),
+  edititem:e=>{const i=S.items.find(x=>x.id===e.id);IT={id:i.id,name:i.name,unit:i.unit,qty:fq(i.qty),low:i.low?fq(i.low):'',order:i.order?fq(i.order):'',cost:i.cost?(i.cost/100).toFixed(2):'',supp:i.supp||'',err:null};go('itemadd',{id:i.id})},
+  askdelitem:e=>{M={delitem:e.id};render()},
+  delitem:e=>{S.items=S.items.filter(x=>x.id!==e.id);S.moves=S.moves.filter(m=>m.item!==e.id);save();M=null;toast('Item deleted');go('stock')},
+  unorder:e=>{S.items.find(x=>x.id===e.id).ordered='';save();render()},
+  move:e=>{const i=S.items.find(x=>x.id===e.id);MV={item:i.id,type:e.t,qty:e.t==='count'?fq(i.qty):'1',cost:'',gst:true,err:null};go('move',{id:i.id})},
+  mvback:()=>go('item',{id:MV.item}),
+  mvgst:e=>{MV.gst=e.v==='1';render()},
+  mvstep:e=>{const n=parseFloat(MV.qty)||0;MV.qty=fq(Math.max(0,n+(+e.v)));MV.err=null;render()},
+  mvsave:()=>{
+    const i=S.items.find(x=>x.id===MV.item),n=Number(String(MV.qty).trim()),t=MV.type;
+    if(!isFinite(n)||String(MV.qty).trim()===''||n<0||(t!=='count'&&n===0))return MV.err=t==='count'?'Please enter how many there are now, like 8 or 2.5.':'Please enter a number above zero, like 3 or 2.5.',render();
+    if(t==='out'&&n>i.qty+1e-9)return MV.err='That is more than the '+fq(i.qty)+' you have. If the count is wrong, use Count to fix it.',render();
+    const cb=String(MV.cost||'').trim(),cents=cb?parseCents(MV.cost):0;if(t==='in'&&cb&&!cents)return MV.err='The cost must be an amount like 45 or 45.50.',render();
+    const before=i.qty;
+    if(t==='out')i.qty=Math.round((i.qty-n)*100)/100;else if(t==='in')i.qty=Math.round((i.qty+n)*100)/100;else i.qty=Math.round(n*100)/100;
+    if(t==='in'){i.ordered='';if(cents){i.cost=Math.round(cents/n);S.expenses.push({id:'e'+Date.now(),desc:'Stock: '+i.name,amt:cents,cat:'Supplies',date:today(),gst:S.profile.gst&&MV.gst,receipt:false})}}
+    S.moves.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),item:i.id,type:t,qty:n,delta:Math.round((i.qty-before)*100)/100,date:today()});
+    save();toast(t==='in'&&cents?'Saved, and added to My money':'Saved');go('item',{id:i.id})},
+  ordertext:e=>{const nm=e.id==='none'?'':suppName(e.id);M={share:true,title:'Order message',intro:nm?'Copy this and send it to '+nm+'.':'Copy this order list.',text:orderText(e.id)};render()},
+  ordermark:e=>{let n=0;S.items.forEach(i=>{if(needsOrder(i)&&(i.supp&&suppName(i.supp)?i.supp:'none')===e.id){i.ordered=today();n++}});save();toast(n+(n===1?' item':' items')+' marked as ordered');render()},
+  newsupp:()=>{SP={name:'',contact:'',note:'',err:null};go('suppadd')},
+  opensupp:e=>{M={supp:e.id};render()},
+  editsupp:e=>{const q=S.supps.find(x=>x.id===e.id);M=null;SP={id:q.id,name:q.name,contact:q.contact||'',note:q.note||'',err:null};go('suppadd')},
+  savesupp:()=>{if(!SP.name.trim())return SP.err='Please enter the supplier name.',render();
+    const rec={name:SP.name.trim(),contact:SP.contact.trim(),note:SP.note.trim()};
+    if(SP.id)Object.assign(S.supps.find(x=>x.id===SP.id),rec);else S.supps.push({id:'u'+Date.now(),...rec});save();toast('Supplier saved');go('supp')},
+  delsupp:e=>{S.supps=S.supps.filter(x=>x.id!==e.id);S.items.forEach(i=>{if(i.supp===e.id)i.supp=''});save();M=null;toast('Supplier deleted');render()},
   tnav:e=>go(e.v,{week:R.week}),
   tsopen:e=>{const x=S.shifts.find(q=>q.id===e.id),w=workedOf(x);TS={id:x.id,start:w.start,end:w.end,brk:w.brk||0,err:null};go('tsedit',{week:R.week})},
   tsback:()=>go('sheets',{week:R.week}),
@@ -741,7 +886,7 @@ const A={
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const d={...b.dataset};(A[d.a]||(()=>{}))(d)});
 document.addEventListener('input',ev=>{
-  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');({F,D,E,SH,PD,TS,LV,CD,WG})[o][k]=ev.target.value;
+  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');const dr=({F,D,E,SH,PD,TS,LV,CD,WG,IT,MV,SP})[o];dr[k]=ev.target.value;if(dr.err){dr.err=null;const er=document.querySelector('main .err');if(er)er.remove()}
   if(ev.target.dataset.live==='ts'){const l=document.getElementById('tlive'),x=S.shifts.find(q=>q.id===TS.id);if(l&&x)l.innerHTML=tsPreview(x)}
   if(ev.target.dataset.live==='leave'){
     if(ev.target.id==='l-hours')LV.edited=true;
