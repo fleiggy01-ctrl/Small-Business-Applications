@@ -122,7 +122,7 @@ function normalize(){
   if(!S)return;
   S.customers=S.customers||[];S.invoices=S.invoices||[];S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];S.items=S.items||[];S.supps=S.supps||[];S.moves=S.moves||[];
   S.reminders=Object.assign({on:false,lic:true,inv:true,stock:true,backup:true,hour:9,details:false},S.reminders||{});
-  S.profile=S.profile||{type:'solo',name:'My business',abn:'',pay:'',gst:false};S.nextNo=S.nextNo||(S.invoices.reduce((n,i)=>Math.max(n,i.no),1000)+1);
+  S.profile=S.profile||{type:'solo',name:'My business',abn:'',pay:'',gst:false};['payLink','bsb','acct','acctName','payid'].forEach(k=>{if(typeof S.profile[k]!=='string')S.profile[k]=''});S.nextNo=S.nextNo||(S.invoices.reduce((n,i)=>Math.max(n,i.no),1000)+1);
   S.staff.forEach(q=>{if(!q.emp){const tr=(q.open||0)>0||(q.accr||0)>0;q.emp=tr?'full':'casual';q.hrs=tr?38:0;q.start=q.asOf||today();q.adjA=q.open||0;q.adjP=0;delete q.open;delete q.accr;delete q.asOf}});
   S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});
   S.invoices.forEach(i=>{if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst}});
@@ -501,6 +501,35 @@ function vOwed(){
   return wrap(`<header><h1>Get paid</h1><button class="btn small alt" data-a="nav" data-v="cust">Customers</button></header>`,`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button>${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
 }
 
+function validatePayLink(v){
+  const s=String(v||'').trim();if(!s)return'';
+  if(!/^https:\/\//i.test(s))return'Start the link with https://';
+  if(/\s/.test(s))return'The link cannot have spaces in it.';
+  let u;try{u=new URL(s)}catch(e){return'That link does not look right. Paste the whole link, starting with https://'}
+  if(u.protocol!=='https:'||!u.hostname||u.hostname.indexOf('.')<1||u.hostname.slice(-1)==='.')return'That link does not look right. Paste the whole link, starting with https://';
+  return'';
+}
+const payLinkOk=s=>!!s&&!validatePayLink(s);
+function payLines(){
+  const p=S.profile,L=[],link=(p.payLink||'').trim();
+  if(payLinkOk(link))L.push('Pay online: '+link);
+  if(p.payid)L.push('PayID: '+p.payid);
+  const b=[];if(p.acctName)b.push(p.acctName);if(p.bsb)b.push('BSB '+p.bsb);if(p.acct)b.push('account '+p.acct);
+  if(b.length)L.push('Bank transfer: '+b.join(', '));
+  return L;
+}
+const payRef=i=>payLines().length?'Please use invoice number #'+i.no+' as the payment reference.':'';
+function payMsgPart(i){const own=S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':'',L=payLines();return(L.length?own.trim():own)+(L.length?'\n\n'+L.join('\n')+'\n'+payRef(i)+'\n\n':'')}
+function invMsg(i){const c=cust(i.cust),t=calc(i.amt,i.mode);
+  return `Hi ${c.name}, here is invoice #${i.no} for ${money(t.total)}, due on ${fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`}
+function payBlock(i,p){
+  const L=payLines(),pr=S.profile,rows=[];
+  if(payLinkOk((pr.payLink||'').trim())){const u=pr.payLink.trim();let h='Pay online';try{h='Pay online ('+new URL(u).hostname+')'}catch(e){}rows.push(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(h)}</a>`)}
+  L.forEach(x=>{if(!/^Pay online: /.test(x))rows.push(esc(x))});
+  if(L.length)rows.push(esc(payRef(i)));
+  if(p.pay)rows.push(esc(p.pay).replace(/\n/g,'<br>'));
+  return rows.length?`<p style="margin:14px 0 0"><b>How to pay</b><br>${rows.join('<br>')}</p>`:'';
+}
 function doc(i){
   const c=cust(i.cust),p=i.biz||S.profile,t=calc(i.amt,i.mode),title=p.gst?REGION.taxInvoiceTitle:REGION.plainInvoiceTitle;
   return`<div class="doc"><h4>${title}</h4><div><b>${esc(p.name)}</b>${p.abn?`<br>${REGION.idLabel} ${esc(p.abn)}`:''}</div>
@@ -509,7 +538,7 @@ function doc(i){
 <table><tr><td>${esc(i.desc)}</td><td>${money(t.sub)}</td></tr>
 ${p.gst?`<tr><td>${REGION.taxName} (${REGION.taxRate*100}%)</td><td>${money(t.gst)}</td></tr>`:''}
 <tr class="t"><td>Total${p.gst?' (includes '+REGION.taxName+' of '+money(t.gst)+')':''}</td><td>${money(t.total)}</td></tr></table>
-${p.pay?`<p style="margin:14px 0 0"><b>How to pay</b><br>${esc(p.pay).replace(/\n/g,'<br>')}</p>`:''}</div>`;
+${payBlock(i,p)}</div>`;
 }
 function vInv(){
   const i=S.invoices.find(x=>x.no===R.id);if(!i)return vOwed();
@@ -577,6 +606,7 @@ function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.ab
 
 function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),how=R.how==='save'?'saved':R.how==='email'?'emailed to '+esc(c.name):'texted to '+esc(c.name);
   return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>Invoice #${i.no} ${how}</h2><p class="mute">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
+${R.how==='save'?'':`<div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message to send to ${esc(c.name)}:</p><textarea id="inv-msg" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button>${navigator.share?'<button class="btn alt" data-a="sharemsg">Share…</button>':''}</div></div>`}
 <div class="stack" style="margin-top:20px"><button class="btn" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div>
 <p class="banner" style="margin-top:20px">Prototype: nothing was actually sent.</p></div>`);}
 
@@ -833,7 +863,14 @@ function vBiz(){
 <label>Are you registered for ${tx}?</label><div class="choices"><button class="choice ${BZ.gst?'on':''}" data-a="bgst" data-v="1">Yes</button><button class="choice ${!BZ.gst?'on':''}" data-a="bgst" data-v="0">No / not sure</button></div>
 <p class="mute" style="margin-top:6px;font-size:14px">${BZ.gst?'New invoices will be tax invoices, with '+tx+' added or included.':'New invoices will not show '+tx+'.'} Invoices you have already made keep the details they were made with.</p>
 ${BZ.gst&&!abnDigits(BZ.abn)?`<div class="banner">A tax invoice needs your ${idl}. Add it so your invoices are valid.</div>`:''}
-<label for="b-pay">How should customers pay you?</label><textarea id="b-pay" data-b="BZ.pay" placeholder="e.g. PayID, or BSB and account number">${esc(BZ.pay)}</textarea>
+<h3 style="margin-top:22px">How you get paid</h3><p class="mute" style="margin-top:0;font-size:14px">All optional. These show on your invoices and in the messages you send.</p>
+<label for="b-link" style="margin-top:0">Payment link</label><input id="b-link" data-b="BZ.payLink" value="${esc(BZ.payLink)}" inputmode="url" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://">
+<p class="mute" style="margin:6px 0 0;font-size:14px">Paste the link from Stripe, Square, PayPal or similar. Customers tap it to pay you.</p>
+<label for="b-payid">PayID</label><input id="b-payid" data-b="BZ.payid" value="${esc(BZ.payid)}" maxlength="80" autocapitalize="off" placeholder="e.g. 0400 000 000 or you@example.com">
+<label for="b-an">Account name</label><input id="b-an" data-b="BZ.acctName" value="${esc(BZ.acctName)}" maxlength="80">
+<label for="b-bsb">BSB</label><input id="b-bsb" data-b="BZ.bsb" value="${esc(BZ.bsb)}" inputmode="numeric" maxlength="7" placeholder="6 digits">
+<label for="b-acct">Account number</label><input id="b-acct" data-b="BZ.acct" value="${esc(BZ.acct)}" inputmode="numeric" maxlength="12" placeholder="6 to 10 digits">
+<label for="b-pay">Other ways to pay <span class="mute">(optional)</span></label><textarea id="b-pay" data-b="BZ.pay" placeholder="e.g. cash or card in person">${esc(BZ.pay)}</textarea>
 ${BZ.err?`<p class="err">${esc(BZ.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="savebiz">Save</button><button class="btn alt" data-a="nav" data-v="more">Cancel</button></div>`);
 }
 function vRem(){
@@ -898,9 +935,9 @@ function vSuppModal(){const q=S.supps.find(x=>x.id===M.supp);if(!q)return'';cons
 function vDelItemModal(){const i=S.items.find(x=>x.id===M.delitem);if(!i)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete item"><div class="sheet"><h2>Delete ${esc(i.name)}?</h2><p class="mute">Its history is deleted too. This cannot be undone.</p><div class="stack"><button class="btn warn" data-a="delitem" data-id="${i.id}">Delete item</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
 function vModal(){if(!M)return'';if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
-  const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':''}Let me know if you have any questions. Thanks, ${S.profile.name}`;
+  const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Send a reminder"><div class="sheet"><h2>Send a friendly reminder</h2><p class="mute">To ${esc(c.name)} · ${esc(c.contact)}</p>
-<div class="doc" style="margin-bottom:14px">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
+<div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
 const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,invedit:()=>IE,custedit:()=>CU};
@@ -939,7 +976,7 @@ function showUndo(label,snap,photos){commitUndo();undoSnap=snap;pendingPhotos=ph
 /* ---------- Actions ---------- */
 const A={
   undo:()=>{if(!undoSnap)return;S=JSON.parse(undoSnap);normalize();clearTimeout(undoTimer);undoSnap=null;pendingPhotos=[];save();M=null;showToast('Undone',2000);render()},
-  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();if(e.v==='biz')BZ={name:S.profile.name,abn:S.profile.abn||'',gst:!!S.profile.gst,pay:S.profile.pay||'',abnOk:false,err:null};if(e.v==='backup')BKERR='';if(e.v==='rem')remStatus().then(x=>{REMPERM=x;if(R.view==='rem')render()});go(e.v)},
+  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();if(e.v==='biz')BZ={name:S.profile.name,abn:S.profile.abn||'',gst:!!S.profile.gst,pay:S.profile.pay||'',payLink:S.profile.payLink||'',payid:S.profile.payid||'',acctName:S.profile.acctName||'',bsb:S.profile.bsb||'',acct:S.profile.acct||'',abnOk:false,err:null};if(e.v==='backup')BKERR='';if(e.v==='rem')remStatus().then(x=>{REMPERM=x;if(R.view==='rem')render()});go(e.v)},
   type:e=>{F={name:'',abn:'',pay:'',gst:true,type:e.t};go('setup')},
   fgst:e=>{F.gst=e.v==='1';F.err=null;render()},
   demo:()=>{seed();go('today');toast('Sample data loaded')},
@@ -952,7 +989,11 @@ const A={
   savebiz:()=>{
     if(!BZ.name.trim())return BZ.err='Please enter your business name.',render();
     const ae=abnCheck(BZ);if(ae)return BZ.err=ae,render();
-    const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim()});save();showUndo('Business details saved',before);go('more')},
+    const le=validatePayLink(BZ.payLink);if(le)return BZ.err=le,render();
+    const bd=BZ.bsb.replace(/[\s-]/g,''),ad=BZ.acct.replace(/[\s-]/g,'');
+    if(bd&&!/^\d{6}$/.test(bd))return BZ.err='A BSB has 6 digits, like 123-456.',render();
+    if(ad&&!/^\d{6,10}$/.test(ad))return BZ.err='An account number has 6 to 10 digits.',render();
+    const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim(),payLink:BZ.payLink.trim(),payid:BZ.payid.trim().slice(0,80),acctName:BZ.acctName.trim().slice(0,80),bsb:bd?bd.slice(0,3)+'-'+bd.slice(3):'',acct:ad});save();showUndo('Business details saved',before);go('more')},
   backup:async()=>{
     const json=await makeBackup(),name='tidymybiz-backup-'+today()+'.json';
     const mark=()=>{S.lastBackup=today();save();toast('Backup saved');if(R.view==='backup'||R.view==='more'||R.view==='today')render()};
@@ -1167,6 +1208,8 @@ const A={
   tsall:()=>{const before=snapS(),ws=R.week||weekStart(today());let n=0;tsStats(ws).list.forEach(x=>{if(!x.ok){x.ok=true;n++}});save();showUndo(n+(n===1?' shift':' shifts')+' confirmed',before);render()},
   tsadd:()=>{if(!S.staff.length)return A.nav({v:'people'});SH={staff:S.staff.length===1?S.staff[0].id:null,date:today(),start:'09:00',end:'17:00',brk:30,err:null,worked:true};go('shift',{week:R.week})},
   tsshare:()=>{M={share:true,text:tsText(R.week||weekStart(today()))};render()},
+  copymsg:()=>{const t=document.getElementById('inv-msg');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t.value).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
+  sharemsg:()=>{const t=document.getElementById('inv-msg');navigator.share({title:'Invoice',text:t.value}).catch(()=>{})},
   copytext:()=>{const t=document.getElementById('share-t');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(M.text).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
   sharetext:()=>{navigator.share({title:'Timesheet summary',text:M.text}).catch(()=>{})},
   newleave:e=>{const t=today();LV={staff:e&&e.id||null,type:'Annual leave',from:t,to:t,hours:'',edited:false,err:null};LV.hours=autoHours();go('leaveadd',{week:R.week})},
