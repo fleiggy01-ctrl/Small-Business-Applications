@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f6b5c">
-<title>EasyBiz prototype</title>
+<title>TidyMyBiz prototype</title>
 <style>
 :root{--g:#0f6b5c;--g2:#e3f2ee;--ink:#1d2a27;--mute:#5d6b67;--line:#dbe3e0;--bg:#f4f7f6;--red:#b3261e;--red2:#fdeceb;--amb:#8a5a00;--amb2:#fff4d9;--r:16px}
 *{box-sizing:border-box}
@@ -303,10 +303,10 @@ const backupLine=()=>S.lastBackup?'Last backup: '+fmtDate(S.lastBackup)+' ('+ago
 async function makeBackup(){
   const photos={},keys=window.indexedDB?await DB.keys().catch(()=>[]):[],used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);
   for(const k of keys){if(used.has(k)){try{photos[k]=await DB.get(k)}catch(e){}}}
-  return JSON.stringify({app:'easybiz',version:1,created:new Date().toISOString(),data:S,photos});
+  return JSON.stringify({app:'tidymybiz',version:1,created:new Date().toISOString(),data:S,photos});
 }
 function checkBackup(b){
-  if(!b||b.app!=='easybiz'||!b.data||typeof b.data!=='object')return'That is not an EasyBiz backup file.';
+  if(!b||(b.app!=='tidymybiz'&&b.app!=='easybiz')||!b.data||typeof b.data!=='object')return'That is not a TidyMyBiz backup file.';
   if((b.version||1)>1)return'This backup was made by a newer version of the app. Please update the app first.';
   if(!b.data.profile||(b.data.invoices&&!Array.isArray(b.data.invoices)))return'This backup looks damaged, so it was not used.';
   return'';
@@ -355,7 +355,7 @@ const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
 const wrap=(h,m,tab=true)=>h+`<main>${m}</main>`+(tab?tabs():'');
 
-function vWelcome(){return`<main><div class="hero"><div class="logo" style="color:var(--g)">${ic('receipt',56)}</div><h2>Welcome to EasyBiz</h2><p class="mute">Send invoices, get paid and keep on top of your business. No jargon, no spreadsheets.</p></div>
+function vWelcome(){return`<main><div class="hero"><div class="logo" style="color:var(--g)">${ic('receipt',56)}</div><h2>Welcome to TidyMyBiz</h2><p class="mute">Send invoices, get paid and keep on top of your business. No jargon, no spreadsheets.</p></div>
 <h3>What best describes you?</h3><div class="stack">
 <button class="btn" data-a="type" data-t="solo">Just me</button>
 <button class="btn alt" data-a="type" data-t="staff">I have staff</button></div>
@@ -845,9 +845,9 @@ const A={
     const ae=abnCheck(BZ);if(ae)return BZ.err=ae,render();
     const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim()});save();showUndo('Business details saved',before);go('more')},
   backup:async()=>{
-    const json=await makeBackup(),name='easybiz-backup-'+today()+'.json',file=new File([json],name,{type:'application/json'});
+    const json=await makeBackup(),name='tidymybiz-backup-'+today()+'.json',file=new File([json],name,{type:'application/json'});
     const mark=()=>{S.lastBackup=today();save();toast('Backup saved');if(R.view==='backup'||R.view==='more'||R.view==='today')render()};
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'EasyBiz backup'});mark();return}catch(e){if(e&&e.name==='AbortError')return}}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'TidyMyBiz backup'});mark();return}catch(e){if(e&&e.name==='AbortError')return}}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);mark()},
   dorestore:async()=>{
     const b=M.restore.raw,before=snapS();
@@ -1113,7 +1113,7 @@ document.addEventListener('toggle',ev=>{const d=ev.target;if(d&&d.dataset&&d.dat
 document.addEventListener('change',async ev=>{
   if(ev.target.dataset.restore){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
     try{const b=JSON.parse(await f.text()),err=checkBackup(b);if(err){BKERR=err;return render()}BKERR='';M={restore:{raw:b,sum:backupSummary(b)}};render()}
-    catch(e){BKERR='That file could not be read. Is it an EasyBiz backup?';render()}
+    catch(e){BKERR='That file could not be read. Is it a TidyMyBiz backup?';render()}
     return}
   if(!ev.target.dataset.file)return;const f=ev.target.files&&ev.target.files[0];if(!f)return;
   const tgt=ev.target.dataset.file==='C'?CD:E;
