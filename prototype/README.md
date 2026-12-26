@@ -1,4 +1,4 @@
-# EasyBiz clickable prototype
+# TidyMyBiz clickable prototype
 
 Single file: `index.html`. No build step, no server, no accounts. Open it in any modern browser (phone or PC).
 Data is stored only in that browser (localStorage). Nothing is ever really sent.
@@ -28,7 +28,7 @@ Settings > Reminders lists what the phone app will remind you about: licences an
 ## Settings, saving data and fixing mistakes
 - **Settings tab** (replaces More): Your business (name, ABN, GST status, how to pay), Back up and restore, the "I have staff" switch, Stock and suppliers, Licences and certificates, and Delete everything.
 - **Business details** can be changed any time. Invoices already made keep the details they were made with. The ABN is checked with the official checksum to catch typos (a second tap keeps an unusual number).
-- **Back up and restore**: Save a backup writes one file (JSON) that includes every record and photo. On a phone it opens the share sheet so the file can go to email, Files or cloud storage. Restore shows what is in the file before replacing anything, refuses files that are not EasyBiz backups, and can be undone. Today shows a reminder when no backup has been saved for a week.
+- **Back up and restore**: Save a backup writes one file (JSON) that includes every record and photo. On a phone it opens the share sheet so the file can go to email, Files or cloud storage. Restore shows what is in the file before replacing anything, refuses files that are not TidyMyBiz backups, and can be undone. Today shows a reminder when no backup has been saved for a week.
 - **Undo**: every delete, edit, "mark paid" and bulk action shows an Undo button for 8 seconds. Photos are only deleted after that window.
 - **Editing**: invoices (amount, customer, dates, GST), customers, expenses (with photos), shifts, leave, licences, stock items, suppliers and people can all be edited. A paid invoice can be marked not paid after an "Are you sure?" sheet.
 - **Back button**: the phone's Back gesture steps back one screen, and closes a pop-up sheet first. Pop-up sheets close with Escape and keep keyboard focus inside.

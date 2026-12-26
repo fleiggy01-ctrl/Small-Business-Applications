@@ -33,8 +33,8 @@ const plist = resolve(root, 'ios/App/App/Info.plist');
 if (existsSync(plist)) {
   let xml = readFileSync(plist, 'utf8');
   const keys = {
-    NSCameraUsageDescription: 'EasyBiz uses the camera so you can take a photo of a receipt or certificate and keep it with your records.',
-    NSPhotoLibraryUsageDescription: 'EasyBiz lets you choose a photo of a receipt or certificate from your photos to keep with your records.',
+    NSCameraUsageDescription: 'TidyMyBiz uses the camera so you can take a photo of a receipt or certificate and keep it with your records.',
+    NSPhotoLibraryUsageDescription: 'TidyMyBiz lets you choose a photo of a receipt or certificate from your photos to keep with your records.',
   };
   let changed = false;
   for (const [k, v] of Object.entries(keys)) {

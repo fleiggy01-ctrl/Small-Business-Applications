@@ -1,4 +1,4 @@
-# Tester script: EasyBiz prototype
+# Tester script: TidyMyBiz prototype
 
 For the person running a session. Each session is one owner, about 25 minutes, one facilitator.
 The tester sees the prototype at:
@@ -23,7 +23,7 @@ Files that go with this guide:
 - Ask the tester to use pretend names. No real customers, staff or numbers go into the app.
 - Have a receipt or any small piece of paper ready for the photo task.
 - Ask permission before recording the screen or audio. Keep notes under a tester number (T1, T2…), not a name.
-- Check the link opens and shows "Welcome to EasyBiz" on a clean browser. If you see someone else's data, open Settings and choose "Delete everything and start again".
+- Check the link opens and shows "Welcome to TidyMyBiz" on a clean browser. If you see someone else's data, open Settings and choose "Delete everything and start again".
 - Choose a track for the tester: **Track A, sole trader** or **Track B, business with staff**. Some testers can do both if time allows (add 12 minutes).
 
 ## What to tell the tester (read aloud)

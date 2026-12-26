@@ -1,4 +1,4 @@
-# EasyBiz store app (Capacitor)
+# TidyMyBiz store app (Capacitor)
 
 This folder wraps the same single page as the web prototype (`../prototype/index.html`) so it can be built as an Android app for Google Play and an iOS app for the Apple App Store. Read `../docs/store-packaging-plan.md` first for the decisions and the release steps.
 
@@ -44,7 +44,7 @@ Reminders use `@capacitor/local-notifications`. The plugin brings its own notifi
 
 ## Before you change anything below
 
-- `capacitor.config.json` holds the **app ID** (`com.example.easybiz`) and the app name. Change both to your real values **before the first store submission**, because the ID cannot be changed after publishing.
+- `capacitor.config.json` holds the **app ID** (`com.example.tidymybiz`) and the app name. Change both to your real values **before the first store submission**, because the ID cannot be changed after publishing.
 - `assets/icon.png` and `assets/splash.png` are placeholders. Replace them with final artwork and run `npm run assets`.
 - `.gitignore` hides the generated `android/` and `ios/` folders. When you are ready to ship, delete those two lines and commit the folders, as Capacitor recommends, so signing settings and version numbers are kept.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f6b5c">
-<title>EasyBiz prototype</title>
+<title>TidyMyBiz prototype</title>
 <style>
 :root{--g:#0f6b5c;--g2:#e3f2ee;--ink:#1d2a27;--mute:#5d6b67;--line:#dbe3e0;--bg:#f4f7f6;--red:#b3261e;--red2:#fdeceb;--amb:#8a5a00;--amb2:#fff4d9;--r:16px}
 *{box-sizing:border-box}
@@ -334,10 +334,10 @@ const backupLine=()=>S.lastBackup?'Last backup: '+fmtDate(S.lastBackup)+' ('+ago
 async function makeBackup(){
   const photos={},keys=hasPhotoStore()?await DB.keys().catch(()=>[]):[],used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);
   for(const k of keys){if(used.has(k)){try{photos[k]=await DB.get(k)}catch(e){}}}
-  return JSON.stringify({app:'easybiz',version:1,created:new Date().toISOString(),data:S,photos});
+  return JSON.stringify({app:'tidymybiz',version:1,created:new Date().toISOString(),data:S,photos});
 }
 function checkBackup(b){
-  if(!b||b.app!=='easybiz'||!b.data||typeof b.data!=='object')return'That is not an EasyBiz backup file.';
+  if(!b||(b.app!=='tidymybiz'&&(b.app!=='tidymybiz'&&b.app!=='easybiz'))||!b.data||typeof b.data!=='object')return'That is not a TidyMyBiz backup file.';
   if((b.version||1)>1)return'This backup was made by a newer version of the app. Please update the app first.';
   if(!b.data.profile||(b.data.invoices&&!Array.isArray(b.data.invoices)))return'This backup looks damaged, so it was not used.';
   return'';
@@ -356,14 +356,14 @@ function buildReminders(now){
   now=now||new Date();const R_=S.reminders,out=[],H=R_.hour,hide=!R_.details,todayStr=iso(now),tomorrow=addDays(todayStr,1);
   const add=(key,at,title,full,generic,route)=>{if(at>now)out.push({key,at,title,full,body:hide?generic:full,route})};
   if(R_.lic)S.docs.forEach(d=>{if(!d.expiry)return;const who=licOwner(d);
-    add('lic-w-'+d.id,atHour(addDays(d.expiry,-(d.remind||30)),H),'Licence or certificate expiring soon',d.title+' ('+who+') expires on '+fmtDate(d.expiry)+'.','A licence or certificate is expiring soon. Open EasyBiz to see which.',{view:'lic'});
+    add('lic-w-'+d.id,atHour(addDays(d.expiry,-(d.remind||30)),H),'Licence or certificate expiring soon',d.title+' ('+who+') expires on '+fmtDate(d.expiry)+'.','A licence or certificate is expiring soon. Open TidyMyBiz to see which.',{view:'lic'});
     add('lic-x-'+d.id,atHour(d.expiry,H),'Expires today',d.title+' ('+who+') expires today.','A licence or certificate expires today.',{view:'lic'})});
   if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn)return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
-    add('inv-1-'+i.no,atHour(addDays(i.due,1),H),'Invoice overdue','Invoice #'+i.no+' for '+nm+' ('+amt+') is overdue.','An invoice is overdue. Open EasyBiz to follow it up.',{view:'inv',id:i.no});
+    add('inv-1-'+i.no,atHour(addDays(i.due,1),H),'Invoice overdue','Invoice #'+i.no+' for '+nm+' ('+amt+') is overdue.','An invoice is overdue. Open TidyMyBiz to follow it up.',{view:'inv',id:i.no});
     add('inv-7-'+i.no,atHour(addDays(i.due,7),H),'Invoice still unpaid','Invoice #'+i.no+' for '+nm+' ('+amt+') is a week overdue.','An invoice is still unpaid a week after it was due.',{view:'inv',id:i.no})});
   if(R_.stock){const low=S.items.filter(needsOrder);if(low.length){let at=atHour(todayStr,H);if(at<=now)at=atHour(tomorrow,H);
     const names=low.slice(0,3).map(i=>i.name).join(', ')+(low.length>3?' and '+(low.length-3)+' more':'');
-    add('stock',at,'Stock to order',pl(low.length,'item')+' to order: '+names+'.','Some stock is running low. Open EasyBiz to see the order list.',{view:'order'})}}
+    add('stock',at,'Stock to order',pl(low.length,'item')+' to order: '+names+'.','Some stock is running low. Open TidyMyBiz to see the order list.',{view:'order'})}}
   if(R_.backup){const recs=S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length+S.shifts.length,age=S.created?daysBetween(S.created,todayStr):99;
     if(!S.sample&&recs>0&&(recs>=5||age>=2)){let at=S.lastBackup?atHour(addDays(S.lastBackup,7),H):atHour(tomorrow,H);if(at<=now)at=atHour(tomorrow,H);
       const msg=S.lastBackup?'Your last backup was '+agoText(S.lastBackup)+'. Tap to save a new one.':'You have not saved a backup yet. Tap to save one.';
@@ -429,7 +429,7 @@ const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
 const wrap=(h,m,tab=true)=>h+`<main>${m}</main>`+(tab?tabs():'');
 
-function vWelcome(){return`<main><div class="hero"><div class="logo" style="color:var(--g)">${ic('receipt',56)}</div><h2>Welcome to EasyBiz</h2><p class="mute">Send invoices, get paid and keep on top of your business. No jargon, no spreadsheets.</p></div>
+function vWelcome(){return`<main><div class="hero"><div class="logo" style="color:var(--g)">${ic('receipt',56)}</div><h2>Welcome to TidyMyBiz</h2><p class="mute">Send invoices, get paid and keep on top of your business. No jargon, no spreadsheets.</p></div>
 <h3>What best describes you?</h3><div class="stack">
 <button class="btn" data-a="type" data-t="solo">Just me</button>
 <button class="btn alt" data-a="type" data-t="staff">I have staff</button></div>
@@ -839,7 +839,7 @@ ${BZ.err?`<p class="err">${esc(BZ.err)}</p>`:''}<div class="stack" style="margin
 function vRem(){
   const r=S.reminders,up=buildReminders().slice(0,10),perm=REMPERM;
   const status=!NATIVE?`<div class="card"><b>Reminders work in the phone app</b><p class="mute" style="margin:6px 0 0">A web page cannot wake itself up, so reminders are only sent by the app installed from the App Store or Google Play. Here is what it would remind you about. In a browser you will see these on the Today screen.</p></div>`
-   :perm==='denied'?`<div class="card" style="background:var(--amb2)"><b>Reminders are blocked</b><p class="mute" style="margin:6px 0 0">Open your phone's settings, find EasyBiz, and allow notifications. Then come back here.</p></div>`
+   :perm==='denied'?`<div class="card" style="background:var(--amb2)"><b>Reminders are blocked</b><p class="mute" style="margin:6px 0 0">Open your phone's settings, find TidyMyBiz, and allow notifications. Then come back here.</p></div>`
    :r.on&&perm==='granted'?`<div class="card" style="background:var(--g2)"><div class="row"><b>Reminders are on</b></div><div class="stack" style="margin-top:10px"><button class="btn alt" data-a="remtest">Send me a test reminder in 10 seconds</button><button class="btn alt" data-a="remoff">Turn reminders off</button></div></div>`
    :`<div class="card"><b>Reminders are off</b><p class="mute" style="margin:6px 0 10px">Your phone will ask you to allow notifications. You can change your mind at any time.</p><button class="btn" data-a="remon">Turn on reminders</button></div>`;
   const row=(k,t,d)=>`<button class="item" data-a="remtog" data-v="${k}"><div class="row"><b>${t}</b><span class="pill ${r[k]?'paid':'open'}">${r[k]?'On':'Off'}</span></div><div class="mute">${d}</div></button>`;
@@ -954,14 +954,14 @@ const A={
     const ae=abnCheck(BZ);if(ae)return BZ.err=ae,render();
     const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim()});save();showUndo('Business details saved',before);go('more')},
   backup:async()=>{
-    const json=await makeBackup(),name='easybiz-backup-'+today()+'.json';
+    const json=await makeBackup(),name='tidymybiz-backup-'+today()+'.json';
     const mark=()=>{S.lastBackup=today();save();toast('Backup saved');if(R.view==='backup'||R.view==='more'||R.view==='today')render()};
     if(useFS()&&plug('Share')){
-      try{const w=await plug('Filesystem').writeFile({path:name,data:json,directory:'CACHE',encoding:'utf8'});await plug('Share').share({title:'EasyBiz backup',dialogTitle:'Save your backup',url:w.uri});mark();return}
+      try{const w=await plug('Filesystem').writeFile({path:name,data:json,directory:'CACHE',encoding:'utf8'});await plug('Share').share({title:'TidyMyBiz backup',dialogTitle:'Save your backup',url:w.uri});mark();return}
       catch(e){if(/cancel|dismiss/i.test(String(e&&(e.message||e))))return;toast('Sorry, the backup could not be shared. Please try again.');return}
     }
     const file=new File([json],name,{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'EasyBiz backup'});mark();return}catch(e){if(e&&e.name==='AbortError')return}}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'TidyMyBiz backup'});mark();return}catch(e){if(e&&e.name==='AbortError')return}}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);mark()},
   dorestore:async()=>{
     const b=M.restore.raw,before=snapS();
@@ -970,12 +970,12 @@ const A={
   remon:async()=>{
     if(!NATIVE||!LN())return toast('Reminders work in the phone app.');
     try{const r=await LN().requestPermissions();REMPERM=r.display}catch(e){REMPERM='denied'}
-    if(REMPERM==='granted'){S.reminders.on=true;save();remReconcile();toast('Reminders are on')}else toast('Reminders are blocked. Allow notifications for EasyBiz in your phone settings.');
+    if(REMPERM==='granted'){S.reminders.on=true;save();remReconcile();toast('Reminders are on')}else toast('Reminders are blocked. Allow notifications for TidyMyBiz in your phone settings.');
     render()},
   remoff:async()=>{S.reminders.on=false;save();await remCancelAll();toast('Reminders are off');render()},
   remtog:e=>{S.reminders[e.v]=!S.reminders[e.v];save();render()},
   remhour:e=>{S.reminders.hour=+e.v;save();render()},
-  remtest:async()=>{try{await LN().schedule({notifications:[{id:2000000001,title:'Test reminder',body:'This is what a reminder from EasyBiz looks like.',extra:{route:{view:'rem'}},isExactNotification:false,schedule:{at:new Date(Date.now()+10000)}}]});toast('Sent. It should show in about 10 seconds. Lock your phone to see it as it would normally appear.')}catch(e){toast('Sorry, the test reminder could not be set.')}},
+  remtest:async()=>{try{await LN().schedule({notifications:[{id:2000000001,title:'Test reminder',body:'This is what a reminder from TidyMyBiz looks like.',extra:{route:{view:'rem'}},isExactNotification:false,schedule:{at:new Date(Date.now()+10000)}}]});toast('Sent. It should show in about 10 seconds. Lock your phone to see it as it would normally appear.')}catch(e){toast('Sorry, the test reminder could not be set.')}},
   settype:()=>{S.profile.type=S.profile.type==='staff'?'solo':'staff';save();toast(S.profile.type==='staff'?'Team tab added':'Team tab hidden');go('more')},
   finish:()=>{
     if(!F.name.trim()){F.err='Please enter your business name.';return render()}
@@ -1240,7 +1240,7 @@ document.addEventListener('toggle',ev=>{const d=ev.target;if(d&&d.dataset&&d.dat
 document.addEventListener('change',async ev=>{
   if(ev.target.dataset.restore){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
     try{const b=JSON.parse(await f.text()),err=checkBackup(b);if(err){BKERR=err;return render()}BKERR='';M={restore:{raw:b,sum:backupSummary(b)}};render()}
-    catch(e){BKERR='That file could not be read. Is it an EasyBiz backup?';render()}
+    catch(e){BKERR='That file could not be read. Is it a TidyMyBiz backup?';render()}
     return}
   if(!ev.target.dataset.file)return;const f=ev.target.files&&ev.target.files[0];if(!f)return;
   const tgt=ev.target.dataset.file==='C'?CD:E;
