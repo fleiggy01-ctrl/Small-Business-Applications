@@ -22,6 +22,8 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 - Free: the everyday jobs of a sole trader (invoices and who owes me, income and expenses, customers, to-dos, pricing questions).
 - Pro: sync across devices, automatic reminders, branded invoices, cash outlook, GST and BAS preparation.
 - Rostering pack (paid, per site or per seat): weekly roster, hours and estimated wage cost, timesheets (confirm or correct hours, share a summary for payroll) and leave (balances worked out from Full time, Part time or Casual, usual hours and start date; booking; roster clashes), then certificates and licences. Stock and equipment maintenance can follow as separate packs.
+- Payment links (built in the prototype): the owner pastes their own Stripe, Square or PayPal link plus PayID and bank details, and the app adds them to invoices and messages. Automatic "paid" detection (Stripe Connect and a backend with webhooks) is a later paid feature. Until then the app asks the owner "Has it been paid?" a few days after sending.
+- Before submitting to the Apple App Store and Google Play, re-confirm their current in-app purchase and payment rules for client payments (taking customers to an outside payment page for the owner's own goods and services is generally treated differently from selling digital features, but check the current wording).
 - Rule: gate extra jobs and conveniences, never access to the user's own data. Pricing figures are hypotheses to test.
 
 ## Build order

@@ -122,7 +122,7 @@ function normalize(){
   if(!S)return;
   S.customers=S.customers||[];S.invoices=S.invoices||[];S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];S.items=S.items||[];S.supps=S.supps||[];S.moves=S.moves||[];
   S.reminders=Object.assign({on:false,lic:true,inv:true,stock:true,backup:true,hour:9,details:false},S.reminders||{});
-  S.profile=S.profile||{type:'solo',name:'My business',abn:'',pay:'',gst:false};S.nextNo=S.nextNo||(S.invoices.reduce((n,i)=>Math.max(n,i.no),1000)+1);
+  S.profile=S.profile||{type:'solo',name:'My business',abn:'',pay:'',gst:false};['payLink','bsb','acct','acctName','payid'].forEach(k=>{if(typeof S.profile[k]!=='string')S.profile[k]=''});S.nextNo=S.nextNo||(S.invoices.reduce((n,i)=>Math.max(n,i.no),1000)+1);
   S.staff.forEach(q=>{if(!q.emp){const tr=(q.open||0)>0||(q.accr||0)>0;q.emp=tr?'full':'casual';q.hrs=tr?38:0;q.start=q.asOf||today();q.adjA=q.open||0;q.adjP=0;delete q.open;delete q.accr;delete q.asOf}});
   S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});
   S.invoices.forEach(i=>{if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst}});
@@ -351,6 +351,9 @@ const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||
 const LN=()=>plug('LocalNotifications');
 let REMPERM='unknown',remTimer=null;
 const remHash=k=>{let h=7;for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))|0;return Math.abs(h)%2000000000+1};
+function nudgeFrom(i){if(!i.sentOn)return'';const a=addDays(i.sentOn,3),first=a<i.due?a:i.due;return i.nudgeSnooze&&i.nudgeSnooze>first?i.nudgeSnooze:first}
+function nudgeDue(i){if(i.paidOn||!i.sentOn)return false;const t=today();if(t>i.due)return false;
+  const first=addDays(i.sentOn,3)<i.due?addDays(i.sentOn,3):i.due;return t>=first&&(!i.nudgeSnooze||t>=i.nudgeSnooze)}
 function atHour(dateStr,hour){const d=new Date(dateStr+'T00:00:00');d.setHours(hour,0,0,0);return d}
 function buildReminders(now){
   now=now||new Date();const R_=S.reminders,out=[],H=R_.hour,hide=!R_.details,todayStr=iso(now),tomorrow=addDays(todayStr,1);
@@ -360,6 +363,7 @@ function buildReminders(now){
     add('lic-x-'+d.id,atHour(d.expiry,H),'Expires today',d.title+' ('+who+') expires today.','A licence or certificate expires today.',{view:'lic'})});
   if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn)return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
     add('inv-1-'+i.no,atHour(addDays(i.due,1),H),'Invoice overdue','Invoice #'+i.no+' for '+nm+' ('+amt+') is overdue.','An invoice is overdue. Open TidyMyBiz to follow it up.',{view:'inv',id:i.no});
+    const nf=nudgeFrom(i);if(nf&&nf<=i.due)add('inv-n-'+i.no,atHour(nf,H),'Has your invoice been paid?','Has '+nm+' paid invoice #'+i.no+' ('+amt+')?','Has an invoice been paid? Open TidyMyBiz to check.',{view:'inv',id:i.no});
     add('inv-7-'+i.no,atHour(addDays(i.due,7),H),'Invoice still unpaid','Invoice #'+i.no+' for '+nm+' ('+amt+') is a week overdue.','An invoice is still unpaid a week after it was due.',{view:'inv',id:i.no})});
   if(R_.stock){const low=S.items.filter(needsOrder);if(low.length){let at=atHour(todayStr,H);if(at<=now)at=atHour(tomorrow,H);
     const names=low.slice(0,3).map(i=>i.name).join(', ')+(low.length>3?' and '+(low.length-3)+' more':'');
@@ -394,7 +398,7 @@ function seed(){
    invoices:[
     {no:1001,cust:'c1',desc:'Oven repair and call-out',mode:'add',amt:60000,issued:addDays(t,-26),due:addDays(t,-12),reminders:[]},
     {no:1002,cust:'c2',desc:'Fridge compressor replacement',mode:'add',amt:30000,issued:addDays(t,-17),due:addDays(t,-3),reminders:[addDays(t,-1)]},
-    {no:1003,cust:'c3',desc:'Quarterly equipment service',mode:'incl',amt:198000,issued:addDays(t,-8),due:addDays(t,6),reminders:[]},
+    {no:1003,cust:'c3',desc:'Quarterly equipment service',mode:'incl',amt:198000,issued:addDays(t,-8),sentOn:addDays(t,-4),due:addDays(t,6),reminders:[]},
     {no:1004,cust:'c4',desc:'Switchboard inspection',mode:'add',amt:40000,issued:addDays(t,-12),due:addDays(t,-2),paidOn:addDays(t,-1),reminders:[]},
     {no:1005,cust:'c1',desc:'Coffee machine descale',mode:'incl',amt:27500,issued:addDays(t,-6),due:addDays(t,8),paidOn:t,reminders:[]}],
    expenses:[{id:'e1',desc:'Parts from hardware store',amt:8450,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Fuel',amt:6200,cat:'Vehicle and fuel',date:addDays(t,-3),gst:true},{id:'e3',desc:'Phone plan',amt:6500,cat:'Phone and internet',date:addDays(t,-5),gst:true},{id:'e4',desc:'Public liability insurance',amt:42000,cat:'Insurance',date:addDays(t,-40),gst:false}],staff:[],shifts:[],leave:[],
@@ -409,7 +413,7 @@ function seedStaff(){
   S.profile={type:'staff',name:'Harbour Street Cafe',abn:'51 824 753 556',pay:'Bank transfer: BSB 000-000, account 12345678',gst:true};
   S.customers=[{id:'c1',name:'Foster and Co Offices',contact:'accounts@foster.example'},{id:'c2',name:'Riverside Primary School',contact:'0400 222 333'}];
   S.invoices=[{no:1001,cust:'c1',desc:'Catering for team lunch',mode:'add',amt:48000,issued:addDays(t,-20),due:addDays(t,-6),reminders:[]},
-   {no:1002,cust:'c2',desc:'Morning tea for 40',mode:'add',amt:32000,issued:addDays(t,-9),due:addDays(t,5),reminders:[]},
+   {no:1002,cust:'c2',desc:'Morning tea for 40',mode:'add',amt:32000,issued:addDays(t,-9),sentOn:addDays(t,-4),due:addDays(t,5),reminders:[]},
    {no:1003,cust:'c1',desc:'Breakfast meeting',mode:'incl',amt:19800,issued:addDays(t,-5),due:addDays(t,9),paidOn:t,reminders:[]}];S.nextNo=1004;
   S.expenses=[{id:'e1',desc:'Milk and coffee beans',amt:41200,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Cleaning supplies',amt:12800,cat:'Supplies',date:addDays(t,-3),gst:true}];
   S.staff=[{id:'p1',name:'Ali',rate:2850,emp:'full',hrs:38,start:addDays(t,-140),adjA:0,adjP:0},{id:'p2',name:'Bea',rate:2600,emp:'part',hrs:24,start:addDays(t,-140),adjA:0,adjP:0},{id:'p3',name:'Chen',rate:3120,emp:'casual',hrs:0,start:addDays(t,-140)},{id:'p4',name:'Dana',rate:2400,emp:'part',hrs:12,start:addDays(t,-70),adjA:0,adjP:0}];
@@ -472,12 +476,14 @@ function vToday(){
   const showStart=!S.sample&&!S.hideStart&&tasks.some(x=>!x.d),quiet=fresh&&showStart;
   const start=showStart?`<div class="card"><div class="row"><b>Get started</b><button class="btn small alt" data-a="hidestart" style="min-height:40px">Hide</button></div><p class="mute" style="margin:6px 0 10px">${tasks.filter(x=>x.d).length} of ${tasks.length} done</p>${tasks.map(x=>`<button class="item" style="margin-bottom:8px;min-height:56px" data-a="${x.a}"${x.v?` data-v="${x.v}"`:''}><div class="row"><span>${x.d?'✓ ':''}${esc(x.t)}</span><span class="pill ${x.d?'paid':'open'}">${x.d?'Done':'To do'}</span></div></button>`).join('')}</div>`:'';
   const recs=S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length+S.shifts.length,age=S.created?daysBetween(S.created,today()):99,hasData=!S.sample&&recs>0&&(recs>=5||age>=2),stale=hasData&&(!S.lastBackup||daysBetween(S.lastBackup,today())>=7);
+  const pn=fresh?[]:S.invoices.filter(nudgeDue).sort((a,b)=>(a.sentOn<b.sentOn?-1:a.sentOn>b.sentOn?1:a.no-b.no)),
+  paidNudge=pn.slice(0,2).map(i=>`<div class="card" style="background:var(--amb2);border-color:#f0d9a0"><b>Has ${esc(cust(i.cust).name)} paid invoice #${i.no}?</b><div class="mute">${money(calc(i.amt,i.mode).total)} · sent ${agoText(i.sentOn)}</div><div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="paid" data-id="${i.no}">Yes, mark paid</button><button class="btn small alt" data-a="notyet" data-id="${i.no}">Not yet</button></div></div>`).join('')+(pn.length>2?`<button class="item" data-a="nav" data-v="owed"><div class="mute">+${pn.length-2} more to check. Tap to see all unpaid invoices.</div></button>`:'');
   const nudge=stale?`<button class="item" data-a="nav" data-v="backup" style="background:var(--amb2);border-color:#f0d9a0"><b>Back up your records</b><div class="mute">${S.lastBackup?'Your last backup was '+agoText(S.lastBackup)+'.':'You have not saved a backup yet.'} Tap to save one.</div></button>`:'';
   return wrap(`<header><h1>Today</h1><time class="mute" datetime="${today()}" style="font-size:16px;white-space:nowrap">${dateLine(today())}</time></header>`,`
 ${S.sample?`<div class="banner">This is sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
 <h2>${hello}</h2><p class="mute" style="margin-top:-8px">${esc(p.name)}</p>
 <button class="btn" data-a="new" style="margin-bottom:16px">${ic('plus',20)} New invoice</button>
-${nudge}${start}
+${nudge}${start}${paidNudge}
 ${fresh?'':`<div class="card"><div class="mute">Money owed to you</div><div class="big">${money(T.owed)}</div>
 <div class="mute">${T.nOwed} unpaid ${T.nOwed===1?'invoice':'invoices'}${T.over.length?` · <b style="color:var(--red)">${money(T.overSum)} overdue</b>`:''}</div></div>
 <button class="item" data-a="nav" data-v="money"><div class="mute">Money in this month</div><div class="big" style="font-size:28px">${money(St.inT)}</div><div class="mute">Out ${money(St.outT)} · ${madeLine(St)}</div>${p.gst?`<div class="mute">Set aside for ${REGION.taxName}: <b>${money(Math.max(0,St.gstNet))}</b></div>`:''}</button>
@@ -501,6 +507,36 @@ function vOwed(){
   return wrap(`<header><h1>Get paid</h1><button class="btn small alt" data-a="nav" data-v="cust">Customers</button></header>`,`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button>${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
 }
 
+function validatePayLink(v){
+  const s=String(v||'').trim();if(!s)return'';
+  if(!/^https:\/\//i.test(s))return'Start the link with https://';
+  if(/\s/.test(s))return'The link cannot have spaces in it.';
+  let u;try{u=new URL(s)}catch(e){return'That link does not look right. Paste the whole link, starting with https://'}
+  if(u.protocol!=='https:'||!u.hostname||u.hostname.indexOf('.')<1||u.hostname.slice(-1)==='.')return'That link does not look right. Paste the whole link, starting with https://';
+  return'';
+}
+const payLinkOk=s=>!!s&&!validatePayLink(s);
+const payKey=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
+function payLines(own){
+  const p=S.profile,L=[],link=(p.payLink||'').trim();
+  if(payLinkOk(link))L.push('Pay online: '+link);
+  if(p.payid&&!(own&&payKey(p.payid)&&payKey(own).includes(payKey(p.payid))))L.push('PayID: '+p.payid);
+  const b=[];if(p.acctName)b.push(p.acctName);if(p.bsb)b.push('BSB '+p.bsb);if(p.acct)b.push('account '+p.acct);
+  if(b.length)L.push('Bank transfer: '+b.join(', '));
+  return L;
+}
+const payRef=i=>payLines().length?'Please use invoice number #'+i.no+' as the payment reference.':'';
+function payMsgPart(i){const own=S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':'',L=payLines(S.profile.pay);return(L.length?own.trim():own)+(L.length?'\n\n'+L.join('\n')+'\n'+payRef(i)+'\n\n':'')}
+function invMsg(i){const c=cust(i.cust),t=calc(i.amt,i.mode);
+  return `Hi ${c.name}, here is invoice #${i.no} for ${money(t.total)}, due on ${fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`}
+function payBlock(i,p){
+  const L=payLines(p.pay),pr=S.profile,rows=[];
+  if(payLinkOk((pr.payLink||'').trim())){const u=pr.payLink.trim();let h='Pay online';try{h='Pay online ('+new URL(u).hostname+')'}catch(e){}rows.push(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(h)}</a>`)}
+  L.forEach(x=>{if(!/^Pay online: /.test(x))rows.push(esc(x))});
+  if(payLines().length)rows.push(esc(payRef(i)));
+  if(p.pay)rows.push(esc(p.pay).replace(/\n/g,'<br>'));
+  return rows.length?`<p style="margin:14px 0 0"><b>How to pay</b><br>${rows.join('<br>')}</p>`:'';
+}
 function doc(i){
   const c=cust(i.cust),p=i.biz||S.profile,t=calc(i.amt,i.mode),title=p.gst?REGION.taxInvoiceTitle:REGION.plainInvoiceTitle;
   return`<div class="doc"><h4>${title}</h4><div><b>${esc(p.name)}</b>${p.abn?`<br>${REGION.idLabel} ${esc(p.abn)}`:''}</div>
@@ -509,7 +545,7 @@ function doc(i){
 <table><tr><td>${esc(i.desc)}</td><td>${money(t.sub)}</td></tr>
 ${p.gst?`<tr><td>${REGION.taxName} (${REGION.taxRate*100}%)</td><td>${money(t.gst)}</td></tr>`:''}
 <tr class="t"><td>Total${p.gst?' (includes '+REGION.taxName+' of '+money(t.gst)+')':''}</td><td>${money(t.total)}</td></tr></table>
-${p.pay?`<p style="margin:14px 0 0"><b>How to pay</b><br>${esc(p.pay).replace(/\n/g,'<br>')}</p>`:''}</div>`;
+${payBlock(i,p)}</div>`;
 }
 function vInv(){
   const i=S.invoices.find(x=>x.no===R.id);if(!i)return vOwed();
@@ -577,6 +613,7 @@ function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.ab
 
 function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),how=R.how==='save'?'saved':R.how==='email'?'emailed to '+esc(c.name):'texted to '+esc(c.name);
   return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>Invoice #${i.no} ${how}</h2><p class="mute">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
+${R.how==='save'?'':`<div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message to send to ${esc(c.name)}:</p><textarea id="inv-msg" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button>${navigator.share?'<button class="btn alt" data-a="sharemsg">Share…</button>':''}</div></div>`}
 <div class="stack" style="margin-top:20px"><button class="btn" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div>
 <p class="banner" style="margin-top:20px">Prototype: nothing was actually sent.</p></div>`);}
 
@@ -833,7 +870,14 @@ function vBiz(){
 <label>Are you registered for ${tx}?</label><div class="choices"><button class="choice ${BZ.gst?'on':''}" data-a="bgst" data-v="1">Yes</button><button class="choice ${!BZ.gst?'on':''}" data-a="bgst" data-v="0">No / not sure</button></div>
 <p class="mute" style="margin-top:6px;font-size:14px">${BZ.gst?'New invoices will be tax invoices, with '+tx+' added or included.':'New invoices will not show '+tx+'.'} Invoices you have already made keep the details they were made with.</p>
 ${BZ.gst&&!abnDigits(BZ.abn)?`<div class="banner">A tax invoice needs your ${idl}. Add it so your invoices are valid.</div>`:''}
-<label for="b-pay">How should customers pay you?</label><textarea id="b-pay" data-b="BZ.pay" placeholder="e.g. PayID, or BSB and account number">${esc(BZ.pay)}</textarea>
+<h3 style="margin-top:22px">How you get paid</h3><p class="mute" style="margin-top:0;font-size:14px">All optional. These show on your invoices and in the messages you send.</p>
+<label for="b-link" style="margin-top:0">Payment link</label><input id="b-link" data-b="BZ.payLink" value="${esc(BZ.payLink)}" inputmode="url" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://">
+<p class="mute" style="margin:6px 0 0;font-size:14px">Paste the link from Stripe, Square, PayPal or similar. Customers tap it to pay you.</p>
+<label for="b-payid">PayID</label><input id="b-payid" data-b="BZ.payid" value="${esc(BZ.payid)}" maxlength="80" autocapitalize="off" placeholder="e.g. 0400 000 000 or you@example.com">
+<label for="b-an">Account name</label><input id="b-an" data-b="BZ.acctName" value="${esc(BZ.acctName)}" maxlength="80">
+<label for="b-bsb">BSB</label><input id="b-bsb" data-b="BZ.bsb" value="${esc(BZ.bsb)}" inputmode="numeric" maxlength="7" placeholder="6 digits">
+<label for="b-acct">Account number</label><input id="b-acct" data-b="BZ.acct" value="${esc(BZ.acct)}" inputmode="numeric" maxlength="12" placeholder="6 to 10 digits">
+<label for="b-pay">Other ways to pay <span class="mute">(optional)</span></label><textarea id="b-pay" data-b="BZ.pay" placeholder="e.g. cash or card in person">${esc(BZ.pay)}</textarea>
 ${BZ.err?`<p class="err">${esc(BZ.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="savebiz">Save</button><button class="btn alt" data-a="nav" data-v="more">Cancel</button></div>`);
 }
 function vRem(){
@@ -846,7 +890,7 @@ function vRem(){
   return wrap(topbar('Reminders','more'),`${status}
 <h3>What to remind me about</h3>
 ${row('lic','Licences and certificates','Before one expires, and on the day')}
-${row('inv','Overdue invoices','The day after an invoice is due, and a week later if still unpaid')}
+${row('inv','Overdue invoices','A check a few days after you send one, the day after it is due, and a week later if still unpaid')}
 ${row('stock','Stock to order','The next morning, when something is low or out')}
 ${row('backup','Backing up','A week after your last backup')}
 <h3>Time of day</h3>
@@ -898,9 +942,9 @@ function vSuppModal(){const q=S.supps.find(x=>x.id===M.supp);if(!q)return'';cons
 function vDelItemModal(){const i=S.items.find(x=>x.id===M.delitem);if(!i)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete item"><div class="sheet"><h2>Delete ${esc(i.name)}?</h2><p class="mute">Its history is deleted too. This cannot be undone.</p><div class="stack"><button class="btn warn" data-a="delitem" data-id="${i.id}">Delete item</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
 function vModal(){if(!M)return'';if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
-  const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':''}Let me know if you have any questions. Thanks, ${S.profile.name}`;
+  const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Send a reminder"><div class="sheet"><h2>Send a friendly reminder</h2><p class="mute">To ${esc(c.name)} · ${esc(c.contact)}</p>
-<div class="doc" style="margin-bottom:14px">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
+<div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
 const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,invedit:()=>IE,custedit:()=>CU};
@@ -939,7 +983,7 @@ function showUndo(label,snap,photos){commitUndo();undoSnap=snap;pendingPhotos=ph
 /* ---------- Actions ---------- */
 const A={
   undo:()=>{if(!undoSnap)return;S=JSON.parse(undoSnap);normalize();clearTimeout(undoTimer);undoSnap=null;pendingPhotos=[];save();M=null;showToast('Undone',2000);render()},
-  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();if(e.v==='biz')BZ={name:S.profile.name,abn:S.profile.abn||'',gst:!!S.profile.gst,pay:S.profile.pay||'',abnOk:false,err:null};if(e.v==='backup')BKERR='';if(e.v==='rem')remStatus().then(x=>{REMPERM=x;if(R.view==='rem')render()});go(e.v)},
+  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();if(e.v==='biz')BZ={name:S.profile.name,abn:S.profile.abn||'',gst:!!S.profile.gst,pay:S.profile.pay||'',payLink:S.profile.payLink||'',payid:S.profile.payid||'',acctName:S.profile.acctName||'',bsb:S.profile.bsb||'',acct:S.profile.acct||'',abnOk:false,err:null};if(e.v==='backup')BKERR='';if(e.v==='rem')remStatus().then(x=>{REMPERM=x;if(R.view==='rem')render()});go(e.v)},
   type:e=>{F={name:'',abn:'',pay:'',gst:true,type:e.t};go('setup')},
   fgst:e=>{F.gst=e.v==='1';F.err=null;render()},
   demo:()=>{seed();go('today');toast('Sample data loaded')},
@@ -952,7 +996,11 @@ const A={
   savebiz:()=>{
     if(!BZ.name.trim())return BZ.err='Please enter your business name.',render();
     const ae=abnCheck(BZ);if(ae)return BZ.err=ae,render();
-    const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim()});save();showUndo('Business details saved',before);go('more')},
+    const le=validatePayLink(BZ.payLink);if(le)return BZ.err=le,render();
+    const bd=BZ.bsb.replace(/[\s-]/g,''),ad=BZ.acct.replace(/[\s-]/g,'');
+    if(bd&&!/^\d{6}$/.test(bd))return BZ.err='A BSB has 6 digits, like 123-456.',render();
+    if(ad&&!/^\d{6,10}$/.test(ad))return BZ.err='An account number has 6 to 10 digits.',render();
+    const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim(),payLink:BZ.payLink.trim(),payid:BZ.payid.trim().slice(0,80),acctName:BZ.acctName.trim().slice(0,80),bsb:bd?bd.slice(0,3)+'-'+bd.slice(3):'',acct:ad});save();showUndo('Business details saved',before);go('more')},
   backup:async()=>{
     const json=await makeBackup(),name='tidymybiz-backup-'+today()+'.json';
     const mark=()=>{S.lastBackup=today();save();toast('Backup saved');if(R.view==='backup'||R.view==='more'||R.view==='today')render()};
@@ -995,11 +1043,12 @@ const A={
     if(!D.desc.trim())return D.err='Please say what the invoice is for.',render();
     if(!parseCents(D.amt))return D.err='Please enter an amount, like 250 or 250.50.',render();
     D.step=3;D.err=null;render()},
-  send:e=>{const i=draftInv();S.invoices.push(i);S.nextNo++;save();go('sent',{id:i.no,how:e.m})},
+  send:e=>{const i=draftInv();if(e.m==='email'||e.m==='text')i.sentOn=today();S.invoices.push(i);S.nextNo++;save();go('sent',{id:i.no,how:e.m})},
   open:e=>go('inv',{id:+e.id}),
   paid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.paidOn=today();save();showUndo('Marked as paid',before);go(R.view==='inv'?'inv':R.view,R.view==='inv'?{id:i.no}:{})},
   askunpaid:e=>{M={unpaid:+e.id};render()},
-  dounpaid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();delete i.paidOn;M=null;save();showUndo('Marked as not paid',before);render()},
+  notyet:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.nudgeSnooze=addDays(today(),3);save();showUndo(i.nudgeSnooze<=i.due?'Okay, we will ask again in 3 days':'Okay. We will remind you when it is overdue.',before);render()},
+  dounpaid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();delete i.paidOn;delete i.nudgeSnooze;M=null;save();showUndo('Marked as not paid',before);render()},
   editinv:e=>{const i=S.invoices.find(x=>x.no===+e.id);IE={no:i.no,cust:i.cust,desc:i.desc,amt:(i.amt/100).toFixed(2),mode:i.mode==='none'?'add':i.mode,issued:i.issued,due:i.due,paidOn:i.paidOn||'',err:null};go('invedit',{id:i.no})},
   ieback:()=>go('inv',{id:IE.no}),
   iecust:e=>{IE.cust=e.id;IE.err=null;render()},
@@ -1167,6 +1216,8 @@ const A={
   tsall:()=>{const before=snapS(),ws=R.week||weekStart(today());let n=0;tsStats(ws).list.forEach(x=>{if(!x.ok){x.ok=true;n++}});save();showUndo(n+(n===1?' shift':' shifts')+' confirmed',before);render()},
   tsadd:()=>{if(!S.staff.length)return A.nav({v:'people'});SH={staff:S.staff.length===1?S.staff[0].id:null,date:today(),start:'09:00',end:'17:00',brk:30,err:null,worked:true};go('shift',{week:R.week})},
   tsshare:()=>{M={share:true,text:tsText(R.week||weekStart(today()))};render()},
+  copymsg:()=>{const t=document.getElementById('inv-msg');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t.value).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
+  sharemsg:()=>{const t=document.getElementById('inv-msg');navigator.share({title:'Invoice',text:t.value}).catch(()=>{})},
   copytext:()=>{const t=document.getElementById('share-t');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(M.text).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
   sharetext:()=>{navigator.share({title:'Timesheet summary',text:M.text}).catch(()=>{})},
   newleave:e=>{const t=today();LV={staff:e&&e.id||null,type:'Annual leave',from:t,to:t,hours:'',edited:false,err:null};LV.hours=autoHours();go('leaveadd',{week:R.week})},
