@@ -33,6 +33,9 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 ## Wages in My money
 A week's confirmed hours can be recorded in My money as a Wages expense, so "You made" reflects staff costs, with super as its own line (suggested at 12%, the current super guarantee rate, and editable). The owner enters the amounts actually paid; the app only suggests the hours-times-rate estimate and 12% of wages, and does not pay or calculate super per person. Recording a week twice updates the same entries.
 
+## Stock and suppliers
+For anyone who keeps things on hand (a cafe's milk and cups, a tradie's fittings). The owner says what they have, taps Used some or Got more, and the app shows what is low and builds an order list by supplier, with a message ready to send. Receiving stock can add the cost to My money as a Supplies expense. Counts are only as good as the taps, so a Count action fixes drift after a stocktake. Not yet: barcode scanning, recipes or usage forecasts, purchase orders, and approved-supplier reviews (the spreadsheet's supplier register had review dates; testers have not asked for them).
+
 ## Licences and certificates
 One tracker for the business (insurance, trade licence, vehicle registration, food business registration) and for each person (food safety, first aid, RSA, working with children check, white card). Useful to sole traders as well as teams, so it sits outside the Rostering pack. A reasonable free-tier limit is a handful of items, with more items, photos and push reminders in Pro. The app records dates the owner types in and does not assert renewal periods.
 
