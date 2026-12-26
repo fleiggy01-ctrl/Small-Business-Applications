@@ -21,7 +21,7 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 ## Free and paid
 - Free: the everyday jobs of a sole trader (invoices and who owes me, income and expenses, customers, to-dos, pricing questions).
 - Pro: sync across devices, automatic reminders, branded invoices, cash outlook, GST and BAS preparation.
-- Rostering pack (paid, per site or per seat): weekly roster, hours and estimated wage cost, then timesheets, leave, certificates and licences. Stock and equipment maintenance can follow as separate packs.
+- Rostering pack (paid, per site or per seat): weekly roster, hours and estimated wage cost, timesheets (confirm or correct hours, share a summary for payroll) and leave (balances, booking, roster clashes), then certificates and licences. Stock and equipment maintenance can follow as separate packs.
 - Rule: gate extra jobs and conveniences, never access to the user's own data. Pricing figures are hypotheses to test.
 
 ## Build order
