@@ -351,7 +351,7 @@ const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||
 const LN=()=>plug('LocalNotifications');
 let REMPERM='unknown',remTimer=null;
 const remHash=k=>{let h=7;for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))|0;return Math.abs(h)%2000000000+1};
-function nudgeFrom(i){return i.sentOn?(i.nudgeSnooze&&i.nudgeSnooze>addDays(i.sentOn,3)?i.nudgeSnooze:addDays(i.sentOn,3)):''}
+function nudgeFrom(i){if(!i.sentOn)return'';const a=addDays(i.sentOn,3),first=a<i.due?a:i.due;return i.nudgeSnooze&&i.nudgeSnooze>first?i.nudgeSnooze:first}
 function nudgeDue(i){if(i.paidOn||!i.sentOn)return false;const t=today();if(t>i.due)return false;
   const first=addDays(i.sentOn,3)<i.due?addDays(i.sentOn,3):i.due;return t>=first&&(!i.nudgeSnooze||t>=i.nudgeSnooze)}
 function atHour(dateStr,hour){const d=new Date(dateStr+'T00:00:00');d.setHours(hour,0,0,0);return d}
@@ -516,23 +516,24 @@ function validatePayLink(v){
   return'';
 }
 const payLinkOk=s=>!!s&&!validatePayLink(s);
-function payLines(){
+const payKey=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
+function payLines(own){
   const p=S.profile,L=[],link=(p.payLink||'').trim();
   if(payLinkOk(link))L.push('Pay online: '+link);
-  if(p.payid)L.push('PayID: '+p.payid);
+  if(p.payid&&!(own&&payKey(p.payid)&&payKey(own).includes(payKey(p.payid))))L.push('PayID: '+p.payid);
   const b=[];if(p.acctName)b.push(p.acctName);if(p.bsb)b.push('BSB '+p.bsb);if(p.acct)b.push('account '+p.acct);
   if(b.length)L.push('Bank transfer: '+b.join(', '));
   return L;
 }
 const payRef=i=>payLines().length?'Please use invoice number #'+i.no+' as the payment reference.':'';
-function payMsgPart(i){const own=S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':'',L=payLines();return(L.length?own.trim():own)+(L.length?'\n\n'+L.join('\n')+'\n'+payRef(i)+'\n\n':'')}
+function payMsgPart(i){const own=S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':'',L=payLines(S.profile.pay);return(L.length?own.trim():own)+(L.length?'\n\n'+L.join('\n')+'\n'+payRef(i)+'\n\n':'')}
 function invMsg(i){const c=cust(i.cust),t=calc(i.amt,i.mode);
   return `Hi ${c.name}, here is invoice #${i.no} for ${money(t.total)}, due on ${fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`}
 function payBlock(i,p){
-  const L=payLines(),pr=S.profile,rows=[];
+  const L=payLines(p.pay),pr=S.profile,rows=[];
   if(payLinkOk((pr.payLink||'').trim())){const u=pr.payLink.trim();let h='Pay online';try{h='Pay online ('+new URL(u).hostname+')'}catch(e){}rows.push(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(h)}</a>`)}
   L.forEach(x=>{if(!/^Pay online: /.test(x))rows.push(esc(x))});
-  if(L.length)rows.push(esc(payRef(i)));
+  if(payLines().length)rows.push(esc(payRef(i)));
   if(p.pay)rows.push(esc(p.pay).replace(/\n/g,'<br>'));
   return rows.length?`<p style="margin:14px 0 0"><b>How to pay</b><br>${rows.join('<br>')}</p>`:'';
 }
@@ -1046,7 +1047,7 @@ const A={
   open:e=>go('inv',{id:+e.id}),
   paid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.paidOn=today();save();showUndo('Marked as paid',before);go(R.view==='inv'?'inv':R.view,R.view==='inv'?{id:i.no}:{})},
   askunpaid:e=>{M={unpaid:+e.id};render()},
-  notyet:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.nudgeSnooze=addDays(today(),3);save();showUndo('Okay, we will ask again in 3 days',before);render()},
+  notyet:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.nudgeSnooze=addDays(today(),3);save();showUndo(i.nudgeSnooze<=i.due?'Okay, we will ask again in 3 days':'Okay. We will remind you when it is overdue.',before);render()},
   dounpaid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();delete i.paidOn;delete i.nudgeSnooze;M=null;save();showUndo('Marked as not paid',before);render()},
   editinv:e=>{const i=S.invoices.find(x=>x.no===+e.id);IE={no:i.no,cust:i.cust,desc:i.desc,amt:(i.amt/100).toFixed(2),mode:i.mode==='none'?'add':i.mode,issued:i.issued,due:i.due,paidOn:i.paidOn||'',err:null};go('invedit',{id:i.no})},
   ieback:()=>go('inv',{id:IE.no}),
