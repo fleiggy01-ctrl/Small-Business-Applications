@@ -1,4 +1,4 @@
-# Product plan: EasyBiz (working name)
+# Product plan: TidyMyBiz
 
 Status: draft for validation. Market: Australia first, international later if it succeeds.
 
