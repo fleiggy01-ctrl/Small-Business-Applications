@@ -121,6 +121,7 @@ let S=NATIVE?null:JSON.parse(localStorage.getItem(KEY)||'null');
 function normalize(){
   if(!S)return;
   S.customers=S.customers||[];S.invoices=S.invoices||[];S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];S.items=S.items||[];S.supps=S.supps||[];S.moves=S.moves||[];
+  S.reminders=Object.assign({on:false,lic:true,inv:true,stock:true,backup:true,hour:9,details:false},S.reminders||{});
   S.profile=S.profile||{type:'solo',name:'My business',abn:'',pay:'',gst:false};S.nextNo=S.nextNo||(S.invoices.reduce((n,i)=>Math.max(n,i.no),1000)+1);
   S.staff.forEach(q=>{if(!q.emp){const tr=(q.open||0)>0||(q.accr||0)>0;q.emp=tr?'full':'casual';q.hrs=tr?38:0;q.start=q.asOf||today();q.adjA=q.open||0;q.adjP=0;delete q.open;delete q.accr;delete q.asOf}});
   S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});
@@ -145,7 +146,7 @@ let BZ=null;                         // business details draft
 let IE=null;                         // invoice edit draft
 let CU=null;                         // customer edit draft
 let BKERR='';                        // backup restore error
-const save=()=>Store.save(JSON.stringify(S));
+const save=()=>{Store.save(JSON.stringify(S));remSoon()};
 const cust=id=>S.customers.find(c=>c.id===id);
 
 /* ---------- Receipt photos: compressed, kept on this device (IndexedDB) ---------- */
@@ -343,6 +344,49 @@ function checkBackup(b){
 }
 const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||'Unnamed business',created:b.created?String(b.created).slice(0,10):'',inv:(d.invoices||[]).length,exp:(d.expenses||[]).length,staff:(d.staff||[]).length,items:(d.items||[]).length,photos:Object.keys(b.photos||{}).length}};
 
+/* ---------- Reminders ----------
+   buildReminders() works out what the phone should remind you about, and when. It is plain arithmetic on your records.
+   In the store app, remReconcile() hands that list to the phone, which shows each message itself at the right time,
+   even when the app is closed. In a browser nothing can be scheduled, so the same list is only shown on screen. */
+const LN=()=>plug('LocalNotifications');
+let REMPERM='unknown',remTimer=null;
+const remHash=k=>{let h=7;for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))|0;return Math.abs(h)%2000000000+1};
+function atHour(dateStr,hour){const d=new Date(dateStr+'T00:00:00');d.setHours(hour,0,0,0);return d}
+function buildReminders(now){
+  now=now||new Date();const R_=S.reminders,out=[],H=R_.hour,hide=!R_.details,todayStr=iso(now),tomorrow=addDays(todayStr,1);
+  const add=(key,at,title,full,generic,route)=>{if(at>now)out.push({key,at,title,full,body:hide?generic:full,route})};
+  if(R_.lic)S.docs.forEach(d=>{if(!d.expiry)return;const who=licOwner(d);
+    add('lic-w-'+d.id,atHour(addDays(d.expiry,-(d.remind||30)),H),'Licence or certificate expiring soon',d.title+' ('+who+') expires on '+fmtDate(d.expiry)+'.','A licence or certificate is expiring soon. Open TidyMyBiz to see which.',{view:'lic'});
+    add('lic-x-'+d.id,atHour(d.expiry,H),'Expires today',d.title+' ('+who+') expires today.','A licence or certificate expires today.',{view:'lic'})});
+  if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn)return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
+    add('inv-1-'+i.no,atHour(addDays(i.due,1),H),'Invoice overdue','Invoice #'+i.no+' for '+nm+' ('+amt+') is overdue.','An invoice is overdue. Open TidyMyBiz to follow it up.',{view:'inv',id:i.no});
+    add('inv-7-'+i.no,atHour(addDays(i.due,7),H),'Invoice still unpaid','Invoice #'+i.no+' for '+nm+' ('+amt+') is a week overdue.','An invoice is still unpaid a week after it was due.',{view:'inv',id:i.no})});
+  if(R_.stock){const low=S.items.filter(needsOrder);if(low.length){let at=atHour(todayStr,H);if(at<=now)at=atHour(tomorrow,H);
+    const names=low.slice(0,3).map(i=>i.name).join(', ')+(low.length>3?' and '+(low.length-3)+' more':'');
+    add('stock',at,'Stock to order',pl(low.length,'item')+' to order: '+names+'.','Some stock is running low. Open TidyMyBiz to see the order list.',{view:'order'})}}
+  if(R_.backup){const recs=S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length+S.shifts.length,age=S.created?daysBetween(S.created,todayStr):99;
+    if(!S.sample&&recs>0&&(recs>=5||age>=2)){let at=S.lastBackup?atHour(addDays(S.lastBackup,7),H):atHour(tomorrow,H);if(at<=now)at=atHour(tomorrow,H);
+      const msg=S.lastBackup?'Your last backup was '+agoText(S.lastBackup)+'. Tap to save a new one.':'You have not saved a backup yet. Tap to save one.';
+      add('backup',at,'Back up your records',msg,msg,{view:'backup'})}}
+  out.sort((a,b)=>a.at-b.at);const used=new Set();
+  out.forEach(r=>{let id=remHash(r.key);while(used.has(id))id++;used.add(id);r.id=id});
+  return out;
+}
+async function remStatus(){if(!NATIVE||!LN())return'unsupported';try{return(await LN().checkPermissions()).display}catch(e){return'unsupported'}}
+async function remCancelAll(){if(!NATIVE||!LN())return;try{const pend=await LN().getPending();if(pend.notifications&&pend.notifications.length)await LN().cancel({notifications:pend.notifications.map(n=>({id:n.id}))})}catch(e){}}
+async function remReconcile(){
+  if(!NATIVE||!LN()||!S||!S.reminders||!S.reminders.on)return;
+  try{
+    if((await LN().checkPermissions()).display!=='granted')return;
+    await remCancelAll();
+    const list=buildReminders().slice(0,60);   // the iPhone keeps only the soonest 64
+    if(list.length)await LN().schedule({notifications:list.map(r=>({id:r.id,title:r.title,body:r.body,extra:{route:r.route},isExactNotification:false,schedule:{at:r.at,allowWhileIdle:true}}))});
+  }catch(e){}
+}
+function remSoon(){clearTimeout(remTimer);remTimer=setTimeout(remReconcile,1200)}
+const REMHOURS=[[7,'7 am'],[8,'8 am'],[9,'9 am'],[12,'12 pm'],[17,'5 pm'],[20,'8 pm']];
+const remWhen=d=>d.toLocaleDateString(REGION.locale,{weekday:'short',day:'numeric',month:'short'})+', '+d.toLocaleTimeString(REGION.locale,{hour:'numeric',minute:'2-digit'}).replace(' ','\u00a0');
+
 function seed(){
   const t=today();
   S={profile:{type:'solo',name:"Sam's Mobile Repairs",abn:'51 824 753 556',pay:'PayID: sam@samsrepairs.example',gst:true},nextNo:1006,
@@ -379,7 +423,7 @@ function seedStaff(){
   S.sample=true;addDemoStock('cafe');
   save();
 }
-const tg=v=>{const g={owed:['owed','inv','wiz','sent','invedit','cust','custedit'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
+const tg=v=>{const g={owed:['owed','inv','wiz','sent','invedit','cust','custedit'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd','rem']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
 const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money']];if(S.profile.type==='staff')base.push(['team','team','Team']);base.push(['more','gear','Settings']);
   return `<nav class="tabs" aria-label="Main">${base.map(([v,i,l])=>`<button data-a="nav" data-v="${v}" class="${R.view===v||tg(v).includes(R.view)?'on':''}"><b>${ic(i)}</b>${l}</button>`).join('')}</nav>`};
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
@@ -770,6 +814,8 @@ ${S.sample?`<div class="banner">You are looking at sample data. <button class="b
 <button class="item" data-a="nav" data-v="biz"><div class="row"><b>${esc(p.name)}</b><span class="mute">Change</span></div><div class="mute">${REGION.idLabel} ${p.abn?esc(p.abn):'not added'} · ${REGION.taxName} ${p.gst?'registered':'not registered'}</div></button>
 <h3>Your data</h3>
 <button class="item" data-a="nav" data-v="backup"><div class="row"><b>Back up and restore</b></div><div class="mute">${backupLine()}</div></button>
+<h3>Reminders</h3>
+<button class="item" data-a="nav" data-v="rem"><div class="row"><b>Reminders</b><span class="pill ${S.reminders.on&&NATIVE?'paid':'open'}">${NATIVE?(S.reminders.on?'On':'Off'):'Phone app only'}</span></div><div class="mute">Licences, overdue invoices, stock and backups</div></button>
 <h3>Your team</h3>
 <button class="item" data-a="settype"><div class="row"><b>I have staff</b><span class="pill ${staff?'paid':'open'}">${staff?'On':'Off'}</span></div><div class="mute">Shows the Team tab: roster, timesheets and leave. Nothing is deleted when you turn it off.</div></button>
 <h3>Also in the app</h3>
@@ -789,6 +835,26 @@ function vBiz(){
 ${BZ.gst&&!abnDigits(BZ.abn)?`<div class="banner">A tax invoice needs your ${idl}. Add it so your invoices are valid.</div>`:''}
 <label for="b-pay">How should customers pay you?</label><textarea id="b-pay" data-b="BZ.pay" placeholder="e.g. PayID, or BSB and account number">${esc(BZ.pay)}</textarea>
 ${BZ.err?`<p class="err">${esc(BZ.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="savebiz">Save</button><button class="btn alt" data-a="nav" data-v="more">Cancel</button></div>`);
+}
+function vRem(){
+  const r=S.reminders,up=buildReminders().slice(0,10),perm=REMPERM;
+  const status=!NATIVE?`<div class="card"><b>Reminders work in the phone app</b><p class="mute" style="margin:6px 0 0">A web page cannot wake itself up, so reminders are only sent by the app installed from the App Store or Google Play. Here is what it would remind you about. In a browser you will see these on the Today screen.</p></div>`
+   :perm==='denied'?`<div class="card" style="background:var(--amb2)"><b>Reminders are blocked</b><p class="mute" style="margin:6px 0 0">Open your phone's settings, find TidyMyBiz, and allow notifications. Then come back here.</p></div>`
+   :r.on&&perm==='granted'?`<div class="card" style="background:var(--g2)"><div class="row"><b>Reminders are on</b></div><div class="stack" style="margin-top:10px"><button class="btn alt" data-a="remtest">Send me a test reminder in 10 seconds</button><button class="btn alt" data-a="remoff">Turn reminders off</button></div></div>`
+   :`<div class="card"><b>Reminders are off</b><p class="mute" style="margin:6px 0 10px">Your phone will ask you to allow notifications. You can change your mind at any time.</p><button class="btn" data-a="remon">Turn on reminders</button></div>`;
+  const row=(k,t,d)=>`<button class="item" data-a="remtog" data-v="${k}"><div class="row"><b>${t}</b><span class="pill ${r[k]?'paid':'open'}">${r[k]?'On':'Off'}</span></div><div class="mute">${d}</div></button>`;
+  return wrap(topbar('Reminders','more'),`${status}
+<h3>What to remind me about</h3>
+${row('lic','Licences and certificates','Before one expires, and on the day')}
+${row('inv','Overdue invoices','The day after an invoice is due, and a week later if still unpaid')}
+${row('stock','Stock to order','The next morning, when something is low or out')}
+${row('backup','Backing up','A week after your last backup')}
+<h3>Time of day</h3>
+<div class="choices three">${REMHOURS.map(([h,l])=>`<button class="choice ${r.hour===h?'on':''}" data-a="remhour" data-v="${h}">${l}</button>`).join('')}</div>
+<h3>Privacy</h3>
+<button class="item" data-a="remtog" data-v="details"><div class="row"><b>Show names and amounts</b><span class="pill ${r.details?'paid':'open'}">${r.details?'On':'Off'}</span></div><div class="mute">${r.details?'Reminders say who and how much. Anyone who sees your phone can read them.':'Reminders only say what kind of thing needs attention. Open the app for the details.'}</div></button>
+<h3>Coming up</h3>
+${up.length?up.map(x=>`<div class="item" style="cursor:default"><div class="row"><b>${esc(x.title)}</b></div><div class="mute">${remWhen(x.at)}</div><div class="mute">${esc(x.full)}</div></div>`).join(''):'<p class="mute">Nothing is coming up. Reminders appear here once you have licences, unpaid invoices, low stock or a backup due.</p>'}`);
 }
 function vBackup(){
   return wrap(topbar('Back up and restore','more'),`
@@ -843,7 +909,7 @@ let lastRendered='',lastSt='';
 function render(){
   if(!S&&!['welcome','setup'].includes(R.view))R={view:'welcome'};
   if(NEED[R.view]&&!NEED[R.view]())R={view:PARENT[R.view]};
-  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSettings,biz:vBiz,backup:vBackup,invedit:vInvEdit,cust:vCust,custedit:vCustEdit}[v];
+  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSettings,biz:vBiz,backup:vBackup,rem:vRem,invedit:vInvEdit,cust:vCust,custedit:vCustEdit}[v];
   document.getElementById('app').innerHTML=V()+vModal();
   const key=JSON.stringify(R);if(key!==lastRendered)window.scrollTo(0,0);lastRendered=key;
   const sh=document.querySelector('.modal .sheet');if(sh){const f=sh.querySelector('button,a[href],input,textarea');if(f)f.focus({preventScroll:true})}
@@ -873,7 +939,7 @@ function showUndo(label,snap,photos){commitUndo();undoSnap=snap;pendingPhotos=ph
 /* ---------- Actions ---------- */
 const A={
   undo:()=>{if(!undoSnap)return;S=JSON.parse(undoSnap);normalize();clearTimeout(undoTimer);undoSnap=null;pendingPhotos=[];save();M=null;showToast('Undone',2000);render()},
-  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();if(e.v==='biz')BZ={name:S.profile.name,abn:S.profile.abn||'',gst:!!S.profile.gst,pay:S.profile.pay||'',abnOk:false,err:null};if(e.v==='backup')BKERR='';go(e.v)},
+  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();if(e.v==='biz')BZ={name:S.profile.name,abn:S.profile.abn||'',gst:!!S.profile.gst,pay:S.profile.pay||'',abnOk:false,err:null};if(e.v==='backup')BKERR='';if(e.v==='rem')remStatus().then(x=>{REMPERM=x;if(R.view==='rem')render()});go(e.v)},
   type:e=>{F={name:'',abn:'',pay:'',gst:true,type:e.t};go('setup')},
   fgst:e=>{F.gst=e.v==='1';F.err=null;render()},
   demo:()=>{seed();go('today');toast('Sample data loaded')},
@@ -901,6 +967,15 @@ const A={
     const b=M.restore.raw,before=snapS();
     try{for(const [k,v] of Object.entries(b.photos||{}))await DB.put(k,v)}catch(e){}
     S=b.data;normalize();save();M=null;go('today');showUndo('Backup restored',before)},
+  remon:async()=>{
+    if(!NATIVE||!LN())return toast('Reminders work in the phone app.');
+    try{const r=await LN().requestPermissions();REMPERM=r.display}catch(e){REMPERM='denied'}
+    if(REMPERM==='granted'){S.reminders.on=true;save();remReconcile();toast('Reminders are on')}else toast('Reminders are blocked. Allow notifications for TidyMyBiz in your phone settings.');
+    render()},
+  remoff:async()=>{S.reminders.on=false;save();await remCancelAll();toast('Reminders are off');render()},
+  remtog:e=>{S.reminders[e.v]=!S.reminders[e.v];save();render()},
+  remhour:e=>{S.reminders.hour=+e.v;save();render()},
+  remtest:async()=>{try{await LN().schedule({notifications:[{id:2000000001,title:'Test reminder',body:'This is what a reminder from TidyMyBiz looks like.',extra:{route:{view:'rem'}},isExactNotification:false,schedule:{at:new Date(Date.now()+10000)}}]});toast('Sent. It should show in about 10 seconds. Lock your phone to see it as it would normally appear.')}catch(e){toast('Sorry, the test reminder could not be set.')}},
   settype:()=>{S.profile.type=S.profile.type==='staff'?'solo':'staff';save();toast(S.profile.type==='staff'?'Team tab added':'Team tab hidden');go('more')},
   finish:()=>{
     if(!F.name.trim()){F.err='Please enter your business name.';return render()}
@@ -1179,6 +1254,9 @@ async function boot(){
   lastSt=JSON.stringify(R);navStack=[lastSt];
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   if(S&&hasPhotoStore())DB.keys().then(keys=>{const used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);keys.forEach(k=>{if(!used.has(k))DB.del(k).catch(()=>{})})}).catch(()=>{});
+  if(NATIVE&&LN()){try{LN().addListener('localNotificationActionPerformed',ev=>{const r=ev&&ev.notification&&ev.notification.extra&&ev.notification.extra.route;if(r&&r.view&&S){M=null;go(r.view,r.id?{id:r.id}:{})}})}catch(e){}}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)remSoon()});
+  remStatus().then(x=>{REMPERM=x});remSoon();
   render();
 }
 boot();

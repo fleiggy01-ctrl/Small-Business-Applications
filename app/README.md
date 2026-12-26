@@ -38,7 +38,9 @@ That copies the latest `prototype/index.html` into the native projects. Nothing 
 ## What the scripts do
 
 - `scripts/build-web.mjs` copies the prototype page into `www/`.
-- `scripts/patch-native.mjs` adds the camera permission to Android and the camera and photo wording to iOS (Apple rejects an app that asks without a plain-English reason). It is safe to run again, and it is part of `npm run sync`.
+- `scripts/patch-native.mjs` adds the camera permission to Android and the camera and photo wording to iOS (Apple rejects an app that asks without a plain-English reason). It also removes the exact-alarm permission that the reminders plugin adds, because the app uses ordinary timing and Google restricts that permission. It is safe to run again, and it is part of `npm run sync`.
+
+Reminders use `@capacitor/local-notifications`. The plugin brings its own notification permission and re-registers reminders after the phone restarts. iOS needs no extra wording for local reminders.
 
 ## Before you change anything below
 
@@ -58,8 +60,9 @@ The page chooses automatically: it uses the native route only when it is running
 
 ## First checks on a real phone
 
-See the device checklist in `../docs/store-packaging-plan.md`. The four most important:
+See the device checklist in `../docs/store-packaging-plan.md`. The five most important (the fifth is reminders):
 1. Add records, close the app completely, reopen: are they still there?
 2. Take a receipt photo with the camera, then reopen the expense.
 3. Save a backup: does the file really arrive somewhere you can find it?
 4. Delete everything, restore the backup: do records and photos come back?
+5. Settings > Reminders > Turn on, then send a test reminder and lock the phone.

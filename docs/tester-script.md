@@ -163,6 +163,7 @@ Also keep a running list of "things they expected that are not there". Rank them
 ## Known limits to tell testers if they ask
 
 - Nothing is really sent, charged or paid.
+- Reminders (Settings > Reminders) only work in the phone app, not in a web browser. In the browser the screen shows what would be sent.
 - Records stay on the tester's own phone. Clearing the browser, or a week of not using it on some iPhones, can remove them.
 - Sample data is dated around today, so some dates will look the same as the day you test.
 - This is not the store version. The final app will be installed from the App Store or Google Play.
