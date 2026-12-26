@@ -9,7 +9,9 @@ Data is stored only in that browser (localStorage). Nothing is ever really sent.
 3. New invoice in 3 steps (who, what for, check and send). "Tax invoice" wording only when GST-registered.
 4. Friendly reminder for overdue invoices, mark as paid, Get paid list.
 5. "I have staff" users get a **Team** tab (the Rostering pack): add people with an hourly rate, build a weekly roster, see hours and estimated wage cost per week and per person, spot overlapping shifts, handle overnight shifts and unpaid breaks, and copy a week to the next. The Today screen shows who is working today.
-7. Receipt photos: take a photo or choose one when adding an expense. Photos are shrunk and kept on the device only, and shown when you open the expense.
+7. Timesheets (Team > Timesheets): after the day arrives, confirm each shift as rostered or enter the hours really worked, add hours that were not on the roster, and share a plain-text summary for payroll. Estimated cost only.
+8. Leave (Team > Leave): annual leave balance per person (starting balance plus a weekly build-up you set), book annual, sick or other leave, see the balance after booked leave, and get warnings when a shift is rostered on a leave day. People can be edited (rate and leave settings).
+9. Receipt photos: take a photo or choose one when adding an expense. Photos are shrunk and kept on the device only, and shown when you open the expense.
 6. My money: money in (from paid invoices), money out (expenses you add), what you made after GST, and how much to set aside for GST. Month toggle, add and delete expenses.
 
 ## Try it
@@ -22,5 +24,6 @@ Data is stored only in that browser (localStorage). Nothing is ever really sent.
 - Money is handled in whole cents. Icons are inline SVG (emoji fail on some devices).
 - The roster shows hours and an estimate only. It does not calculate pay (no award rates, overtime, leave loading or super).
 - Receipt photos live in this browser only. They do not sync, and clearing browser data removes them.
-- Not yet built: timesheets, leave, licences and certificates, stock, accounts, sync, real sending, PDF, accessibility audit.
+- Leave is a guide: it assumes 7.6 hours per weekday and ignores public holidays, part-time patterns, loading and awards. The weekly build-up figure is entered by the owner (the hint of about 2.9 hours a week for a 38-hour week comes from general knowledge of the national standard and must be checked).
+- Not yet built: licences and certificates, stock, accounts, sync, real sending, PDF, accessibility audit.
 - GST rules and tax-invoice wording are from general knowledge. Check with the ATO before release.

@@ -63,7 +63,7 @@ textarea{min-height:88px;resize:vertical}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ---------- Region pack: everything Australia-specific lives here (swap for other countries later) ---------- */
-const REGION={code:'AU',currency:'AUD',locale:'en-AU',taxName:'GST',taxRate:0.10,idLabel:'ABN',taxInvoiceTitle:'Tax invoice',plainInvoiceTitle:'Invoice'};
+const REGION={code:'AU',currency:'AUD',locale:'en-AU',taxName:'GST',taxRate:0.10,idLabel:'ABN',taxInvoiceTitle:'Tax invoice',plainInvoiceTitle:'Invoice',leaveHoursPerDay:7.6};
 
 /* ---------- Small helpers ---------- */
 const KEY='easybiz-proto-v1';
@@ -96,7 +96,7 @@ const ic=(n,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill=
 
 /* ---------- State ---------- */
 let S=JSON.parse(localStorage.getItem(KEY)||'null');
-if(S){S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];}
+if(S){S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];}
 let R={view:S?'today':'welcome'};   // current screen
 let D=null;                          // invoice draft
 let F={name:'',abn:'',pay:'',gst:true,type:'solo'}; // setup form
@@ -104,6 +104,8 @@ let M=null;                          // modal
 let E=null;                          // expense draft
 let SH=null;                         // shift draft
 let PD=null;                         // person draft
+let TS=null;                         // timesheet edit draft
+let LV=null;                         // leave draft
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const cust=id=>S.customers.find(c=>c.id===id);
 
@@ -140,9 +142,9 @@ function absr(x){const s=dn(x.date)*1440+toMin(x.start);return{s,e:s+shiftCalc(x
 function overlaps(x){const a=absr(x);return S.shifts.some(o=>o.id!==x.id&&o.staff===x.staff&&(()=>{const b=absr(o);return a.s<b.e&&b.s<a.e})())}
 function weekStats(ws){
   const list=S.shifts.filter(x=>x.date>=ws&&x.date<=addDays(ws,6)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
-  let mins=0,cost=0,ov=0;const by={};
-  list.forEach(x=>{const p=person(x.staff);if(!p)return;const k=Math.max(0,shiftCalc(x).paid),c=Math.round(k*p.rate/60);mins+=k;cost+=c;(by[p.id]=by[p.id]||{p,mins:0,cost:0}).mins+=k;by[p.id].cost+=c;if(overlaps(x))ov++});
-  return{list,mins,cost,ov,by:Object.values(by).sort((a,b)=>b.mins-a.mins)};
+  let mins=0,cost=0,ov=0,lv=0;const by={};
+  list.forEach(x=>{const p=person(x.staff);if(!p)return;const k=Math.max(0,shiftCalc(x).paid),c=Math.round(k*p.rate/60);mins+=k;cost+=c;(by[p.id]=by[p.id]||{p,mins:0,cost:0}).mins+=k;by[p.id].cost+=c;if(overlaps(x))ov++;if(onLeave(x))lv++});
+  return{list,mins,cost,ov,lv,by:Object.values(by).sort((a,b)=>b.mins-a.mins)};
 }
 function shiftPreview(){
   if(!SH.start||!SH.end)return'';
@@ -152,6 +154,57 @@ function shiftPreview(){
   const p=SH.staff&&person(SH.staff);
   let t='<b>'+hrs(c.paid)+'</b> paid'+(p?' · estimated '+money(Math.round(c.paid*p.rate/60)):'')+(c.overnight?' · finishes the next day':'');
   if(SH.date&&p&&overlaps({...SH,id:'new'}))t+='<br><span style="color:var(--red)">This overlaps another shift for '+esc(p.name)+'.</span>';
+  return t;
+}
+
+/* ---------- Timesheets and leave helpers (hours only, never pay) ---------- */
+const hh=h=>(Math.round(h*100)/100)+' h';
+const dshort=d=>DAYS[(new Date(d+'T12:00:00').getDay()+6)%7].slice(0,3)+' '+dm(d);
+const workedOf=x=>x.act?{...x,...x.act}:x;
+function weekdaysBetween(a,b){let n=0;for(let d=a;d<=b&&n<400;d=addDays(d,1)){const w=(new Date(d+'T12:00:00').getDay()+6)%7;if(w<5)n++}return n}
+const onLeave=x=>S.leave.some(l=>l.staff===x.staff&&l.from<=x.date&&l.to>=x.date);
+const leaveTracked=p=>(p.open||0)>0||(p.accr||0)>0;
+function leaveBal(p){
+  const t=today(),asOf=p.asOf||'0000-00-00';
+  const acc=p.accr>0&&p.asOf?Math.round(Math.max(0,dn(t)-dn(p.asOf))/7*p.accr*100)/100:0;
+  const en=S.leave.filter(l=>l.staff===p.id&&l.type==='Annual leave'&&l.from>asOf);
+  const taken=en.filter(l=>l.from<=t).reduce((n,l)=>n+l.hours,0),planned=en.filter(l=>l.from>t).reduce((n,l)=>n+l.hours,0);
+  const now=(p.open||0)+acc-taken;return{now,after:now-planned,acc,taken,planned};
+}
+function tsStats(ws){
+  const t=today(),list=S.shifts.filter(x=>x.date>=ws&&x.date<=addDays(ws,6)&&x.date<=t).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+  let mins=0,cost=0,rostered=0,pending=0;const by={};
+  list.forEach(x=>{const p=person(x.staff);const r=Math.max(0,shiftCalc(x).paid);if(!x.extra)rostered+=r;
+    if(!x.ok){pending++;return}
+    if(!p)return;const w=Math.max(0,shiftCalc(workedOf(x)).paid),c=Math.round(w*p.rate/60);mins+=w;cost+=c;
+    (by[p.id]=by[p.id]||{p,mins:0,cost:0}).mins+=w;by[p.id].cost+=c});
+  return{list,mins,cost,rostered,pending,by:Object.values(by).sort((a,b)=>b.mins-a.mins)};
+}
+function tsText(ws){
+  const T=tsStats(ws),lines=['Timesheet summary: '+dm(ws)+' to '+dm(addDays(ws,6)),S.profile.name,''];
+  S.staff.forEach(p=>{const rows=T.list.filter(x=>x.staff===p.id&&x.ok);if(!rows.length)return;let m=0;lines.push(p.name);
+    rows.forEach(x=>{const w=workedOf(x),c=shiftCalc(w);m+=Math.max(0,c.paid);lines.push('  '+dshort(x.date)+': '+fmtTime(w.start)+' to '+fmtTime(w.end)+(w.brk?', break '+w.brk+' min':'')+', '+hrs(c.paid)+(c.overnight?' (finishes next day)':''))});
+    lines.push('  Total: '+hrs(m),'')});
+  lines.push('Total confirmed hours: '+hrs(T.mins));if(T.pending)lines.push(T.pending+' shifts not yet confirmed (not included).');
+  lines.push('','Hours only. Pay (award rates, overtime, leave loading, super) is worked out in your payroll system.');
+  return lines.join('\n');
+}
+const weekNav=ws=>`<div class="row" style="margin-bottom:12px"><button class="btn small alt" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><b>${dm(ws)} – ${dm(addDays(ws,6))}${ws===weekStart(today())?' (this week)':''}</b><button class="btn small alt" data-a="wk" data-v="7" aria-label="Next week">›</button></div>`;
+const teamTabs=cur=>`<div class="choices three" style="margin-bottom:12px">${[['team','Roster'],['sheets','Timesheets'],['leave','Leave']].map(([v,l])=>`<button class="choice ${cur===v?'on':''}" data-a="tnav" data-v="${v}">${l}</button>`).join('')}</div>`;
+const teamHead=t=>`<header><h1>${t}</h1><button class="btn small alt" data-a="nav" data-v="people">People</button></header>`;
+const leaveLine=d=>{const l=S.leave.filter(x=>x.from<=d&&x.to>=d);return l.length?`<div class="mute" style="margin:4px 0 0">On leave: ${l.map(x=>esc((person(x.staff)||{name:'?'}).name)+' ('+x.type.toLowerCase()+')').join(', ')}</div>`:''};
+function leavePreview(){
+  if(!LV.from||!LV.to)return'';
+  if(LV.to<LV.from)return'<span style="color:var(--red)">The last day is before the first day.</span>';
+  const n=weekdaysBetween(LV.from,LV.to),h=parseFloat(LV.hours)||0,p=LV.staff&&person(LV.staff);
+  let t=n+(n===1?' weekday':' weekdays')+' · <b>'+hh(h)+'</b>';
+  if(p){
+    if(LV.type==='Annual leave'&&leaveTracked(p)){const b=leaveBal(p);
+      if(LV.from<=(p.asOf||'0000-00-00'))t+='<br><span class="mute">This is before the balance date, so it will not change their balance.</span>';
+      else{const after=b.after-h;t+='<br>Balance afterwards: <b'+(after<0?' style="color:var(--red)"':'')+'>'+hh(after)+'</b>'+(after<0?' (more than they have)':'')}}
+    const c=S.shifts.filter(x=>x.staff===p.id&&x.date>=LV.from&&x.date<=LV.to).length;
+    if(c)t+='<br><span style="color:var(--red)">'+esc(p.name)+' is rostered for '+c+(c===1?' shift':' shifts')+' in this time.</span>';
+  }
   return t;
 }
 
@@ -165,7 +218,7 @@ function seed(){
     {no:1003,cust:'c3',desc:'Quarterly equipment service',mode:'incl',amt:198000,issued:addDays(t,-8),due:addDays(t,6),reminders:[]},
     {no:1004,cust:'c4',desc:'Switchboard inspection',mode:'add',amt:40000,issued:addDays(t,-12),due:addDays(t,-2),paidOn:addDays(t,-1),reminders:[]},
     {no:1005,cust:'c1',desc:'Coffee machine descale',mode:'incl',amt:27500,issued:addDays(t,-6),due:addDays(t,8),paidOn:t,reminders:[]}],
-   expenses:[{id:'e1',desc:'Parts from hardware store',amt:8450,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Fuel',amt:6200,cat:'Vehicle and fuel',date:addDays(t,-3),gst:true},{id:'e3',desc:'Phone plan',amt:6500,cat:'Phone and internet',date:addDays(t,-5),gst:true},{id:'e4',desc:'Public liability insurance',amt:42000,cat:'Insurance',date:addDays(t,-40),gst:false}],staff:[],shifts:[]};
+   expenses:[{id:'e1',desc:'Parts from hardware store',amt:8450,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Fuel',amt:6200,cat:'Vehicle and fuel',date:addDays(t,-3),gst:true},{id:'e3',desc:'Phone plan',amt:6500,cat:'Phone and internet',date:addDays(t,-5),gst:true},{id:'e4',desc:'Public liability insurance',amt:42000,cat:'Insurance',date:addDays(t,-40),gst:false}],staff:[],shifts:[],leave:[]};
   save();
 }
 
@@ -182,9 +235,12 @@ function seedStaff(){
   const L=[[0,'p1','06:30','14:30',30],[0,'p2','10:00','16:00',30],[1,'p1','06:30','14:30',30],[1,'p3','08:00','16:00',30],[2,'p1','06:30','14:30',30],[2,'p1','13:00','17:00',0],[2,'p2','10:00','16:00',30],
     [3,'p3','06:30','14:30',30],[3,'p4','11:00','17:00',30],[4,'p1','06:30','14:30',30],[4,'p3','18:00','01:00',30],[5,'p2','07:00','15:00',30],[5,'p4','08:00','14:00',30],[6,'p3','08:00','14:00',30]];
   S.shifts=L.map((r,i)=>({id:'s'+i,staff:r[1],date:addDays(ws,r[0]),start:r[2],end:r[3],brk:r[4]}));
+  S.staff[0]={...S.staff[0],open:76,accr:2.92,asOf:addDays(t,-28)};S.staff[1]={...S.staff[1],open:40,accr:1.5,asOf:addDays(t,-28)};S.staff[3]={...S.staff[3],open:20,accr:1.2,asOf:addDays(t,-28)};
+  S.leave=[{id:'l1',staff:'p1',type:'Annual leave',from:addDays(ws,7),to:addDays(ws,11),hours:38},{id:'l2',staff:'p2',type:'Sick leave',from:addDays(ws,-5),to:addDays(ws,-5),hours:7.6},{id:'l3',staff:'p4',type:'Annual leave',from:addDays(ws,3),to:addDays(ws,3),hours:7.6}];
+  S.shifts.forEach(x=>{if(x.date>=t)return;const d=dn(x.date)-dn(ws);if(d<=1)x.ok=true;if(x.id==='s4'){x.ok=true;x.act={start:'06:30',end:'15:00',brk:30}}});
   save();
 }
-const TABGROUP={owed:['owed','inv','wiz','sent'],money:['money','exp'],team:['team','shift','people']};
+const TABGROUP={owed:['owed','inv','wiz','sent'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd']};
 const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money']];if(S.profile.type==='staff')base.push(['team','team','Team']);base.push(['more','dots','More']);
   return `<nav class="tabs" aria-label="Main">${base.map(([v,i,l])=>`<button data-a="nav" data-v="${v}" class="${R.view===v||(TABGROUP[v]||[]).includes(R.view)?'on':''}"><b>${ic(i)}</b>${l}</button>`).join('')}</nav>`};
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
@@ -240,8 +296,8 @@ ${p.type==='staff'?teamToday():''}`);
 }
 function teamToday(){
   if(!S.staff.length)return`<h3>Your team</h3><button class="item" data-a="nav" data-v="people"><b>Add your team</b><div class="mute">Add your people to start rostering and see estimated hours.</div></button>`;
-  const t=today(),W=weekStats(weekStart(t)),now=W.list.filter(x=>x.date===t);
-  return`<h3>Your team</h3><button class="item" data-a="nav" data-v="team"><div class="row"><b>Working today</b><span class="mute">${dm(t)}</span></div>${now.length?now.map(x=>{const p=person(x.staff);return`<div class="row" style="margin-top:6px"><span>${esc(p?p.name:'Removed person')}</span><span class="mute">${fmtTime(x.start)} – ${fmtTime(x.end)}</span></div>`}).join(''):'<div class="mute">No shifts today</div>'}<div class="mute" style="margin-top:8px">This week: <b>${hrs(W.mins)}</b> · estimated wages <b>${money(W.cost)}</b>${W.ov?` · <span style="color:var(--red)">${W.ov} overlapping</span>`:''}</div></button>
+  const t=today(),W=weekStats(weekStart(t)),now=W.list.filter(x=>x.date===t),away=S.leave.filter(l=>l.from<=t&&l.to>=t),pend=S.shifts.filter(x=>x.date<=t&&x.date>=addDays(t,-30)&&!x.ok).length;
+  return`<h3>Your team</h3><button class="item" data-a="nav" data-v="team"><div class="row"><b>Working today</b><span class="mute">${dm(t)}</span></div>${now.length?now.map(x=>{const p=person(x.staff);return`<div class="row" style="margin-top:6px"><span>${esc(p?p.name:'Removed person')}</span><span class="mute">${fmtTime(x.start)} – ${fmtTime(x.end)}</span></div>`}).join(''):'<div class="mute">No shifts today</div>'}${away.length?`<div class="mute" style="margin-top:6px">On leave today: ${away.map(l=>esc((person(l.staff)||{name:'?'}).name)).join(', ')}</div>`:''}${pend?`<div style="margin-top:6px;color:var(--amb)"><b>${pend} ${pend===1?'shift':'shifts'} to confirm</b></div>`:''}<div class="mute" style="margin-top:8px">This week: <b>${hrs(W.mins)}</b> · estimated wages <b>${money(W.cost)}</b>${W.ov?` · <span style="color:var(--red)">${W.ov} overlapping</span>`:''}</div></button>
 <div class="card soon"><b>Licences and certificates expiring</b><div class="mute">Coming soon to the Rostering pack.</div></div>`;
 }
 function reminded(i){const d=daysBetween(i.reminders[i.reminders.length-1],today());return d===0?'today':d===1?'yesterday':d+' days ago'}
@@ -331,30 +387,82 @@ function vTeam(){
   if(!S.staff.length)return wrap(head,`<div class="card"><b>Add your people first</b><p class="mute">Add each person and their hourly rate, then you can build the roster.</p><button class="btn" data-a="nav" data-v="people">Add people</button></div>`);
   const t=today(),def=t>=ws&&t<=addDays(ws,6)?t:ws;
   const days=DAYS.map((nm,i)=>{const d=addDays(ws,i),sh=W.list.filter(x=>x.date===d);
-    return`<div class="row" style="margin-top:16px"><div><b>${nm}</b> <span class="mute">${dm(d)}${d===t?' · Today':''}</span></div><button class="btn small alt" data-a="newshift" data-d="${d}" aria-label="Add a shift on ${nm}">${ic('plus',18)} Add</button></div>`+
-    (sh.length?sh.map(x=>{const p=person(x.staff),c=shiftCalc(x),o=overlaps(x);
-      return`<button class="item" style="margin:8px 0 0" data-a="openshift" data-id="${x.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span>${fmtTime(x.start)} – ${fmtTime(x.end)}</span></div><div class="row"><span class="mute">${hrs(c.paid)}${x.brk?' · '+x.brk+' min break':''}${c.overnight?' · finishes next day':''}</span>${o?'<span class="pill over">Overlap</span>':''}</div></button>`}).join(''):'<p class="mute" style="margin:6px 0 0">No shifts</p>');}).join('');
-  return wrap(head,`<div class="row" style="margin-bottom:12px"><button class="btn small alt" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><b>${dm(ws)} – ${dm(addDays(ws,6))}${ws===weekStart(t)?' (this week)':''}</b><button class="btn small alt" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
+    return`<div class="row" style="margin-top:16px"><div><b>${nm}</b> <span class="mute">${dm(d)}${d===t?' · Today':''}</span></div><button class="btn small alt" data-a="newshift" data-d="${d}" aria-label="Add a shift on ${nm}">${ic('plus',18)} Add</button></div>`+leaveLine(d)+
+    (sh.length?sh.map(x=>{const p=person(x.staff),c=shiftCalc(x),o=overlaps(x),lv=onLeave(x);
+      return`<button class="item" style="margin:8px 0 0" data-a="openshift" data-id="${x.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span>${fmtTime(x.start)} – ${fmtTime(x.end)}</span></div><div class="row"><span class="mute">${hrs(c.paid)}${x.brk?' · '+x.brk+' min break':''}${c.overnight?' · finishes next day':''}</span><span>${o?'<span class="pill over">Overlap</span> ':''}${lv?'<span class="pill over">On leave</span>':''}</span></div></button>`}).join(''):'<p class="mute" style="margin:6px 0 0">No shifts</p>');}).join('');
+  return wrap(head,`${teamTabs('team')}${weekNav(ws)}
 <div class="card"><div class="mute">Hours this week</div><div class="big">${hrs(W.mins)}</div><div>Estimated wage cost <b>${money(W.cost)}</b></div><p class="mute" style="margin:8px 0 0;font-size:14px">An estimate: hours times the hourly rate you entered. It is not pay. It leaves out award rates, overtime, leave loading and super.</p></div>
 ${W.ov?`<div class="banner" style="background:var(--red2);color:var(--red)">${W.ov} ${W.ov===1?'shift overlaps':'shifts overlap'} for the same person. Look for the red "Overlap" tags. Overlapping hours are counted twice until you fix them.</div>`:''}
+${W.lv?`<div class="banner" style="background:var(--red2);color:var(--red)">${W.lv} ${W.lv===1?'shift falls':'shifts fall'} on a day the person is on leave. Look for the red "On leave" tags.</div>`:''}
 <button class="btn" data-a="newshift" data-d="${def}">${ic('plus',20)} Add a shift</button>
 ${W.by.length?`<h3>Hours by person</h3><div class="card">${W.by.map(b=>`<div class="row" style="padding:4px 0"><b>${esc(b.p.name)}</b><span>${hrs(b.mins)} · ${money(b.cost)}</span></div>`).join('')}</div>`:''}
 <h3>The week</h3>${days}
 ${W.list.length?`<button class="btn alt" data-a="copywk" style="margin-top:20px">Copy this week to next week</button>`:''}`);
 }
 function vShift(){
-  return`<header><button class="back" data-a="tback">‹ Back</button><h1>Add a shift</h1></header><main>
+  return`<header><button class="back" data-a="tback">‹ Back</button><h1>${SH.worked?'Add worked hours':'Add a shift'}</h1></header><main>
 <label style="margin-top:0">Who is working?</label><div class="choices">${S.staff.map(p=>`<button class="choice ${SH.staff===p.id?'on':''}" data-a="spick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
 <label for="s-date">Day</label><input id="s-date" type="date" data-b="SH.date" data-live="shift" value="${esc(SH.date)}">
 <div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="s-start">Starts</label><input id="s-start" type="time" data-b="SH.start" data-live="shift" value="${esc(SH.start)}"></div><div style="flex:1"><label for="s-end">Finishes</label><input id="s-end" type="time" data-b="SH.end" data-live="shift" value="${esc(SH.end)}"></div></div>
 <label>Unpaid break</label><div class="choices three">${[[0,'None'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour']].map(([n,l])=>`<button class="choice ${SH.brk===n?'on':''}" data-a="sbrk" data-v="${n}">${l}</button>`).join('')}</div>
 <div class="card" style="margin-top:16px" id="slive">${shiftPreview()}</div>
-${SH.err?`<p class="err">${esc(SH.err)}</p>`:''}<button class="btn" data-a="saveshift">Save shift</button></main>`+tabs();
+${SH.err?`<p class="err">${esc(SH.err)}</p>`:''}<button class="btn" data-a="saveshift">${SH.worked?'Save hours':'Save shift'}</button></main>`+tabs();
 }
 function vPeople(){
-  const list=S.staff.map(p=>`<button class="item" data-a="openperson" data-id="${p.id}"><div class="row"><b>${esc(p.name)}</b><span>${money(p.rate)} per hour</span></div></button>`).join('');
+  const list=S.staff.map(p=>`<button class="item" data-a="openperson" data-id="${p.id}"><div class="row"><b>${esc(p.name)}</b><span>${money(p.rate)} per hour</span></div>${leaveTracked(p)?`<div class="mute">Annual leave: ${hh(leaveBal(p).now)}</div>`:''}</button>`).join('');
   return wrap(topbar('People','team'),`<p class="mute">The hourly rate is only used to estimate wage costs.</p>${list||'<p class="mute">No one added yet.</p>'}
-<h3>Add a person</h3><div class="card"><label for="p-name" style="margin-top:0">Name</label><input id="p-name" data-b="PD.name" value="${esc(PD.name)}" autocomplete="off"><label for="p-rate">Hourly rate ($)</label><input id="p-rate" data-b="PD.rate" value="${esc(PD.rate)}" inputmode="decimal" placeholder="e.g. 28.50">${PD.err?`<p class="err">${esc(PD.err)}</p>`:''}<div style="margin-top:14px"><button class="btn" data-a="addperson">Add person</button></div></div>`);
+<h3>${PD.id?'Edit person':'Add a person'}</h3><div class="card"><label for="p-name" style="margin-top:0">Name</label><input id="p-name" data-b="PD.name" value="${esc(PD.name)}" autocomplete="off"><label for="p-rate">Hourly rate ($)</label><input id="p-rate" data-b="PD.rate" value="${esc(PD.rate)}" inputmode="decimal" placeholder="e.g. 28.50">
+<label for="p-open">Annual leave balance now (hours) <span class="mute">(optional)</span></label><input id="p-open" data-b="PD.open" value="${esc(PD.open)}" inputmode="decimal" placeholder="e.g. 76">
+<label for="p-accr">Leave builds up each week (hours) <span class="mute">(optional)</span></label><input id="p-accr" data-b="PD.accr" value="${esc(PD.accr)}" inputmode="decimal" placeholder="e.g. 2.9"><p class="mute" style="margin-top:6px;font-size:14px">For a full-time 38 hour week, the national standard is about 2.9 hours a week. Check your award or agreement. Leave it blank for casuals.</p>
+${PD.err?`<p class="err">${esc(PD.err)}</p>`:''}<div class="stack" style="margin-top:14px"><button class="btn" data-a="addperson">${PD.id?'Save changes':'Add person'}</button>${PD.id?`<button class="btn alt" data-a="nav" data-v="people">Cancel</button>`:''}</div></div>`);
+}
+function vSheets(){
+  if(!S.staff.length)return wrap(teamHead('Team'),`<div class="card"><b>Add your people first</b><button class="btn" data-a="nav" data-v="people" style="margin-top:10px">Add people</button></div>`);
+  const ws=R.week||weekStart(today()),T=tsStats(ws);
+  const rows=T.list.map(x=>{const p=person(x.staff),w=workedOf(x),c=shiftCalc(w),r=shiftCalc(x);
+    return`<button class="item" style="margin:0 0 8px" data-a="tsopen" data-id="${x.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span>${onLeave(x)?'<span class="pill over">On leave</span> ':''}<span class="pill ${x.ok?'paid':'open'}">${x.ok?(x.act?'Changed':x.extra?'Added':'Confirmed'):'To confirm'}</span></span></div><div class="row" style="align-items:flex-start"><span class="mute">${dshort(x.date)} · ${fmtTime(w.start)} – ${fmtTime(w.end)}</span><span style="white-space:nowrap${x.ok?'':';color:var(--mute)'}">${x.ok?hrs(c.paid):hrs(r.paid)+' rostered'}</span></div>${x.act?`<div class="mute" style="font-size:14px">Rostered ${hrs(r.paid)}</div>`:''}</button>`}).join('');
+  return wrap(teamHead('Team'),`${teamTabs('sheets')}${weekNav(ws)}
+<div class="card"><div class="mute">Confirmed hours</div><div class="big">${hrs(T.mins)}</div><div>Estimated wage cost <b>${money(T.cost)}</b></div><p class="mute" style="margin:8px 0 0;font-size:14px">Rostered so far: ${hrs(T.rostered)}. An estimate, not pay.</p></div>
+${T.pending?`<div class="banner">${T.pending} ${T.pending===1?'shift is':'shifts are'} still to confirm. Tap a shift to check the hours, or confirm them all as rostered.</div>`:''}
+<div class="stack">${T.pending?`<button class="btn" data-a="tsall">Confirm all as rostered</button>`:''}<button class="btn alt" data-a="tsadd">${ic('plus',20)} Add hours not on the roster</button><button class="btn alt" data-a="tsshare">Share summary for payroll</button></div>
+${T.by.length?`<h3>Confirmed by person</h3><div class="card">${T.by.map(b=>`<div class="row" style="padding:4px 0"><b>${esc(b.p.name)}</b><span>${hrs(b.mins)} · ${money(b.cost)}</span></div>`).join('')}</div>`:''}
+<h3>Shifts worked</h3>${rows||'<p class="mute">No shifts to confirm yet this week. They appear once the day arrives.</p>'}`);
+}
+function vTsEdit(){
+  const x=S.shifts.find(q=>q.id===TS.id);if(!x){return vSheets()}
+  const p=person(x.staff),r=shiftCalc(x);
+  return wrap(`<header><button class="back" data-a="tsback">‹ Back</button><h1>Check hours</h1></header>`,`
+<div class="card"><b>${esc(p?p.name:'Removed person')}</b><div class="mute">${dshort(x.date)}<br>Rostered ${fmtTime(x.start)} – ${fmtTime(x.end)}${x.brk?', '+x.brk+' min break':''} (${hrs(r.paid)})</div></div>
+${x.extra?'':`<button class="btn" data-a="tsasis">Worked as rostered</button><p class="mute" style="text-align:center;margin:12px 0">or enter the hours they really worked</p>`}
+<div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="t-start" style="margin-top:0">Started</label><input id="t-start" type="time" data-b="TS.start" data-live="ts" value="${esc(TS.start)}"></div><div style="flex:1"><label for="t-end" style="margin-top:0">Finished</label><input id="t-end" type="time" data-b="TS.end" data-live="ts" value="${esc(TS.end)}"></div></div>
+<label>Unpaid break</label><div class="choices three">${[[0,'None'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour']].map(([n,l])=>`<button class="choice ${TS.brk===n?'on':''}" data-a="tsbrk" data-v="${n}">${l}</button>`).join('')}</div>
+<div class="card" style="margin-top:16px" id="tlive">${tsPreview(x)}</div>
+${TS.err?`<p class="err">${esc(TS.err)}</p>`:''}<button class="btn" data-a="tssave">Save these hours</button>`);
+}
+function tsPreview(x){
+  if(!TS.start||!TS.end)return'';const c=shiftCalc(TS),r=shiftCalc(x);
+  if(c.dur===0)return'<span style="color:var(--red)">Start and finish cannot be the same time.</span>';
+  if(c.paid<=0)return'<span style="color:var(--red)">The break is as long as the shift or longer.</span>';
+  const d=c.paid-r.paid,p=person(x.staff);
+  return'<b>'+hrs(c.paid)+'</b> worked'+(p?' · estimated '+money(Math.round(c.paid*p.rate/60)):'')+(c.overnight?' · finishes the next day':'')+'<br><span class="mute">'+(d===0?'Same as rostered.':(Math.abs(d)+' min '+(d>0?'more':'less')+' than rostered.'))+'</span>';
+}
+function vLeave(){
+  if(!S.staff.length)return wrap(teamHead('Team'),`<div class="card"><b>Add your people first</b><button class="btn" data-a="nav" data-v="people" style="margin-top:10px">Add people</button></div>`);
+  const t=today(),cards=S.staff.map(p=>{const tr=leaveTracked(p),b=leaveBal(p);
+    return`<div class="card"><div class="row"><b>${esc(p.name)}</b><button class="btn small alt" data-a="newleave" data-id="${p.id}">${ic('plus',18)} Add leave</button></div>${tr?`<div class="row" style="margin-top:8px"><span class="mute">Annual leave now</span><b${b.now<0?' style="color:var(--red)"':''}>${hh(b.now)}</b></div><div class="row"><span class="mute">After booked leave</span><b${b.after<0?' style="color:var(--red)"':''}>${hh(b.after)}</b></div>`:`<div class="mute" style="margin-top:6px">Balance not tracked. Add a starting balance under People if you want it.</div>`}</div>`}).join('');
+  const list=[...S.leave].sort((a,b)=>b.from.localeCompare(a.from)).map(l=>{const p=person(l.staff);
+    return`<button class="item" data-a="openleave" data-id="${l.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span class="pill ${l.from>t?'open':'paid'}">${l.from>t?'Booked':'Taken'}</span></div><div class="row"><span class="mute">${esc(l.type)} · ${l.from===l.to?dm(l.from):dm(l.from)+' – '+dm(l.to)}</span><span>${hh(l.hours)}</span></div></button>`}).join('');
+  return wrap(teamHead('Team'),`${teamTabs('leave')}${cards}<h3>Leave booked and taken</h3>${list||'<p class="mute">No leave recorded yet.</p>'}
+<p class="mute" style="font-size:14px;margin-top:16px">A guide only. It assumes ${REGION.leaveHoursPerDay} hours per weekday and does not know about public holidays, part-time hours or your award. Check your obligations with Fair Work or your accountant.</p>`);
+}
+function vLeaveAdd(){
+  return`<header><button class="back" data-a="lvback">‹ Back</button><h1>Add leave</h1></header><main>
+<label style="margin-top:0">Who?</label><div class="choices">${S.staff.map(p=>`<button class="choice ${LV.staff===p.id?'on':''}" data-a="lvpick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+<label>What kind?</label><div class="choices three">${['Annual leave','Sick leave','Other leave'].map(k=>`<button class="choice ${LV.type===k?'on':''}" data-a="lvtype" data-v="${k}">${k.replace(' leave','')}</button>`).join('')}</div>
+<div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="l-from">First day</label><input id="l-from" type="date" data-b="LV.from" data-live="leave" value="${esc(LV.from)}"></div><div style="flex:1"><label for="l-to">Last day</label><input id="l-to" type="date" data-b="LV.to" data-live="leave" value="${esc(LV.to)}"></div></div>
+<label for="l-hours">Hours of leave</label><input id="l-hours" data-b="LV.hours" data-live="leave" value="${esc(LV.hours)}" inputmode="decimal"><p class="mute" style="margin-top:6px;font-size:14px">Worked out as ${REGION.leaveHoursPerDay} hours for each weekday. Change it if they work different hours.</p>
+<div class="card" style="margin-top:12px" id="llive">${leavePreview()}</div>
+${LV.err?`<p class="err">${esc(LV.err)}</p>`:''}<button class="btn" data-a="savelv">Save leave</button></main>`+tabs();
 }
 function vSoon(){const n={money:['My money','Income, expenses, what to set aside for tax and your cash outlook.'],more:['More','Settings, your business details and help.']}[R.view];
   return wrap(topbar(n[0]),`<div class="card soon"><b>Coming next</b><p class="mute">${n[1]}</p></div>${R.view==='more'?`<div class="stack"><button class="btn alt" data-a="settype">${S.profile.type==='staff'?'Switch to "Just me"':'Switch to "I have staff"'}</button><button class="btn alt" data-a="demo">Reload sample data: just me</button><button class="btn alt" data-a="demostaff">Reload sample data: business with staff</button><button class="btn warn" data-a="reset">Start again from the beginning</button></div>`:''}`);}
@@ -368,18 +476,21 @@ function vShiftModal(){const x=S.shifts.find(q=>q.id===M.shift);if(!x)return'';c
 <div class="stack"><button class="btn warn" data-a="delshift" data-id="${x.id}">Delete this shift</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vPersonModal(){const p=person(M.person);if(!p)return'';const n=S.shifts.filter(x=>x.staff===p.id).length;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Person"><div class="sheet"><h2>${esc(p.name)}</h2><p class="mute">${money(p.rate)} per hour${n?' · '+n+(n===1?' shift':' shifts')+' on the roster':''}</p>${n?'<p class="mute">Removing them also removes their shifts.</p>':''}
-<div class="stack"><button class="btn warn" data-a="delperson" data-id="${p.id}">Remove this person</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+<div class="stack"><button class="btn" data-a="editperson" data-id="${p.id}">Edit rate and leave</button><button class="btn warn" data-a="delperson" data-id="${p.id}">Remove this person</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vCopyModal(){const ws=R.week||weekStart(today()),n=weekStats(ws).list.length;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Copy week"><div class="sheet"><h2>Copy to next week?</h2><p class="mute">${n} ${n===1?'shift':'shifts'} from ${dm(ws)} – ${dm(addDays(ws,6))} will be copied to ${dm(addDays(ws,7))} – ${dm(addDays(ws,13))}. Shifts already there are not doubled up.</p>
 <div class="stack"><button class="btn" data-a="docopy">Copy shifts</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
-function vModal(){if(!M)return'';if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
+function vLeaveModal(){const l=S.leave.find(x=>x.id===M.leave);if(!l)return'';const p=person(l.staff);
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Leave"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${esc(l.type)}<br>${fmtDate(l.from)}${l.from===l.to?'':' to '+fmtDate(l.to)}<br>${hh(l.hours)}</p><div class="stack"><button class="btn warn" data-a="dellv" data-id="${l.id}">Delete this leave</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+function vShareModal(){return`<div class="modal" role="dialog" aria-modal="true" aria-label="Summary for payroll"><div class="sheet"><h2>Summary for payroll</h2><p class="mute">Copy this into an email, message or your payroll software.</p><textarea id="share-t" readonly rows="10" style="font-size:15px">${esc(M.text)}</textarea><div class="stack" style="margin-top:12px"><button class="btn" data-a="copytext">Copy</button>${navigator.share?'<button class="btn alt" data-a="sharetext">Share…</button>':''}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+function vModal(){if(!M)return'';if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
   const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${S.profile.pay?'You can pay by '+S.profile.pay.replace(/\n/g,', ')+'. ':''}Let me know if you have any questions. Thanks, ${S.profile.name}`;
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Send a reminder"><div class="sheet"><h2>Send a friendly reminder</h2><p class="mute">To ${esc(c.name)} · ${esc(c.contact)}</p>
 <div class="doc" style="margin-bottom:14px">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
 function render(){
-  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,more:vSoon}[v];
+  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,more:vSoon}[v];
   document.getElementById('app').innerHTML=V()+vModal();
   window.scrollTo(0,0);
 }
@@ -388,7 +499,7 @@ function toast(t){const e=document.getElementById('toast');e.textContent=t;e.sty
 
 /* ---------- Actions ---------- */
 const A={
-  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD={name:'',rate:'',err:null};go(e.v)},
+  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD={name:'',rate:'',open:'',accr:'',err:null};go(e.v)},
   type:e=>{F={name:'',abn:'',pay:'',gst:true,type:e.t};go('setup')},
   fgst:e=>{F.gst=e.v==='1';F.err=null;render()},
   demo:()=>{seed();go('today');toast('Sample data loaded')},
@@ -397,7 +508,7 @@ const A={
   finish:()=>{
     if(!F.name.trim()){F.err='Please enter your business name.';return render()}
     if(F.abn&&F.abn.replace(/\s/g,'').length!==11){F.err='An '+REGION.idLabel+' has 11 digits. Leave it blank if you do not have it handy.';return render()}
-    S={profile:{type:F.type,name:F.name.trim(),abn:F.abn.trim(),pay:F.pay.trim(),gst:F.gst},nextNo:1001,customers:[],invoices:[],expenses:[],staff:[],shifts:[]};save();go('today')},
+    S={profile:{type:F.type,name:F.name.trim(),abn:F.abn.trim(),pay:F.pay.trim(),gst:F.gst},nextNo:1001,customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[]};save();go('today')},
   new:()=>{D={step:1,cust:null,desc:'',amt:'',mode:'add',days:14,addNew:!S.customers.length};go('wiz')},
   addc:()=>{D.addNew=true;render()},
   pickc:e=>{D.cust=e.id;D.step=2;D.err=null;render()},
@@ -438,7 +549,7 @@ const A={
   openexp:async e=>{M={exp:e.id};const x=S.expenses.find(q=>q.id===e.id);if(x&&x.receipt){render();try{M.img=await DB.get(e.id)}catch(err){}M.loaded=true}render()},
   delexp:async e=>{S.expenses=S.expenses.filter(x=>x.id!==e.id);save();try{await DB.del(e.id)}catch(err){}M=null;toast('Expense deleted');render()},
   wk:e=>{R.week=addDays(R.week||weekStart(today()),+e.v);render()},
-  tback:()=>go('team',{week:R.week}),
+  tback:()=>go(SH&&SH.worked?'sheets':'team',{week:R.week}),
   newshift:e=>{if(!S.staff.length)return A.nav({v:'people'});SH={staff:S.staff.length===1?S.staff[0].id:null,date:e.d||today(),start:'09:00',end:'17:00',brk:30,err:null};go('shift',{week:R.week})},
   spick:e=>{SH.staff=e.id;SH.err=null;render()},
   sbrk:e=>{SH.brk=+e.v;SH.err=null;render()},
@@ -449,15 +560,49 @@ const A={
     const c=shiftCalc(SH);
     if(c.dur===0)return SH.err='Start and finish cannot be the same time.',render();
     if(c.paid<=0)return SH.err='The break is as long as the shift or longer.',render();
-    S.shifts.push({id:'s'+Date.now(),staff:SH.staff,date:SH.date,start:SH.start,end:SH.end,brk:SH.brk});save();toast('Shift saved');go('team',{week:weekStart(SH.date)})},
+    if(SH.worked&&SH.date>today())return SH.err='Worked hours cannot be in the future.',render();
+    S.shifts.push({id:'s'+Date.now(),staff:SH.staff,date:SH.date,start:SH.start,end:SH.end,brk:SH.brk,...(SH.worked?{ok:true,extra:true}:{})});save();toast(SH.worked?'Hours saved':'Shift saved');go(SH.worked?'sheets':'team',{week:weekStart(SH.date)})},
   openshift:e=>{M={shift:e.id};render()},
   delshift:e=>{S.shifts=S.shifts.filter(x=>x.id!==e.id);save();M=null;toast('Shift deleted');render()},
   openperson:e=>{M={person:e.id};render()},
-  delperson:e=>{S.staff=S.staff.filter(x=>x.id!==e.id);S.shifts=S.shifts.filter(x=>x.staff!==e.id);save();M=null;toast('Person removed');render()},
+  delperson:e=>{S.staff=S.staff.filter(x=>x.id!==e.id);S.shifts=S.shifts.filter(x=>x.staff!==e.id);S.leave=S.leave.filter(x=>x.staff!==e.id);save();M=null;toast('Person removed');render()},
+  tnav:e=>go(e.v,{week:R.week}),
+  tsopen:e=>{const x=S.shifts.find(q=>q.id===e.id),w=workedOf(x);TS={id:x.id,start:w.start,end:w.end,brk:w.brk||0,err:null};go('tsedit',{week:R.week})},
+  tsback:()=>go('sheets',{week:R.week}),
+  tsbrk:e=>{TS.brk=+e.v;TS.err=null;render()},
+  tsasis:()=>{const x=S.shifts.find(q=>q.id===TS.id);x.ok=true;delete x.act;save();toast('Confirmed as rostered');go('sheets',{week:R.week})},
+  tssave:()=>{const x=S.shifts.find(q=>q.id===TS.id),c=shiftCalc(TS);
+    if(!TS.start||!TS.end)return TS.err='Please set the start and finish.',render();
+    if(c.dur===0)return TS.err='Start and finish cannot be the same time.',render();
+    if(c.paid<=0)return TS.err='The break is as long as the shift or longer.',render();
+    x.ok=true;if(!x.extra&&TS.start===x.start&&TS.end===x.end&&TS.brk===(x.brk||0))delete x.act;else if(x.extra){x.start=TS.start;x.end=TS.end;x.brk=TS.brk;delete x.act}else x.act={start:TS.start,end:TS.end,brk:TS.brk};
+    save();toast('Hours saved');go('sheets',{week:R.week})},
+  tsall:()=>{const ws=R.week||weekStart(today());let n=0;tsStats(ws).list.forEach(x=>{if(!x.ok){x.ok=true;n++}});save();toast(n+(n===1?' shift':' shifts')+' confirmed');render()},
+  tsadd:()=>{if(!S.staff.length)return A.nav({v:'people'});SH={staff:S.staff.length===1?S.staff[0].id:null,date:today(),start:'09:00',end:'17:00',brk:30,err:null,worked:true};go('shift',{week:R.week})},
+  tsshare:()=>{M={share:true,text:tsText(R.week||weekStart(today()))};render()},
+  copytext:()=>{const t=document.getElementById('share-t');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(M.text).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
+  sharetext:()=>{navigator.share({title:'Timesheet summary',text:M.text}).catch(()=>{})},
+  newleave:e=>{const t=today();LV={staff:e&&e.id||null,type:'Annual leave',from:t,to:t,hours:String(REGION.leaveHoursPerDay),edited:false,err:null};LV.hours=String(Math.round(Math.max(1,weekdaysBetween(t,t))*REGION.leaveHoursPerDay*100)/100);go('leaveadd',{week:R.week})},
+  lvback:()=>go('leave',{week:R.week}),
+  lvpick:e=>{LV.staff=e.id;LV.err=null;render()},
+  lvtype:e=>{LV.type=e.v;LV.err=null;render()},
+  savelv:()=>{
+    if(!LV.staff)return LV.err='Please choose who.',render();
+    if(!LV.from||!LV.to)return LV.err='Please pick the first and last day.',render();
+    if(LV.to<LV.from)return LV.err='The last day is before the first day.',render();
+    const h=parseFloat(LV.hours);if(!(h>0))return LV.err='Please enter the hours of leave, like 7.6 or 38.',render();
+    S.leave.push({id:'l'+Date.now(),staff:LV.staff,type:LV.type,from:LV.from,to:LV.to,hours:Math.round(h*100)/100});save();toast('Leave saved');go('leave',{week:R.week})},
+  openleave:e=>{M={leave:e.id};render()},
+  dellv:e=>{S.leave=S.leave.filter(x=>x.id!==e.id);save();M=null;toast('Leave deleted');render()},
+  editperson:e=>{const q=person(e.id);M=null;PD={id:q.id,name:q.name,rate:(q.rate/100).toFixed(2),open:leaveTracked(q)?String(Math.round(leaveBal(q).now*100)/100):'',accr:q.accr?String(q.accr):'',err:null};PD.o0=PD.open;PD.a0=PD.accr;render();window.scrollTo(0,document.body.scrollHeight)},
   addperson:()=>{
     if(!PD.name.trim())return PD.err='Please enter a name.',render();
     const r=parseCents(PD.rate);if(!r)return PD.err='Please enter an hourly rate, like 28.50.',render();
-    S.staff.push({id:'p'+Date.now(),name:PD.name.trim(),rate:r});save();toast(PD.name.trim()+' added');PD={name:'',rate:'',err:null};render()},
+    const num=v=>{const x=String(v||'').trim();if(!x)return 0;const n=parseFloat(x);return isFinite(n)&&n>=0?n:NaN},open=num(PD.open),accr=num(PD.accr);
+    if(isNaN(open)||isNaN(accr))return PD.err='Leave hours must be a number, like 76 or 2.9.',render();
+    if(PD.id){const q=person(PD.id);q.name=PD.name.trim();q.rate=r;if(PD.open!==PD.o0||PD.accr!==PD.a0){q.open=open;q.accr=accr;q.asOf=today()}toast('Changes saved')}
+    else{S.staff.push({id:'p'+Date.now(),name:PD.name.trim(),rate:r,open,accr,asOf:today()});toast(PD.name.trim()+' added')}
+    save();PD={name:'',rate:'',open:'',accr:'',err:null};render()},
   copywk:()=>{M={copy:true};render()},
   docopy:()=>{const ws=R.week||weekStart(today());let n=0;
     weekStats(ws).list.forEach(x=>{const nd=addDays(x.date,7);if(!S.shifts.some(o=>o.staff===x.staff&&o.date===nd&&o.start===x.start&&o.end===x.end)){S.shifts.push({...x,id:'s'+Date.now()+Math.random().toString(36).slice(2,6),date:nd});n++}});
@@ -466,7 +611,12 @@ const A={
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const d={...b.dataset};(A[d.a]||(()=>{}))(d)});
 document.addEventListener('input',ev=>{
-  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');({F,D,E,SH,PD})[o][k]=ev.target.value;
+  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');({F,D,E,SH,PD,TS,LV})[o][k]=ev.target.value;
+  if(ev.target.dataset.live==='ts'){const l=document.getElementById('tlive'),x=S.shifts.find(q=>q.id===TS.id);if(l&&x)l.innerHTML=tsPreview(x)}
+  if(ev.target.dataset.live==='leave'){
+    if(ev.target.id==='l-hours')LV.edited=true;
+    else if(!LV.edited&&LV.from&&LV.to&&LV.to>=LV.from){LV.hours=String(Math.round(weekdaysBetween(LV.from,LV.to)*REGION.leaveHoursPerDay*100)/100);const h=document.getElementById('l-hours');if(h)h.value=LV.hours}
+    const l=document.getElementById('llive');if(l)l.innerHTML=leavePreview()}
   if(ev.target.dataset.live==='shift'){const l=document.getElementById('slive');if(l)l.innerHTML=shiftPreview()}
   if(ev.target.dataset.live==='inv'){const t=calc(parseCents(D.amt),S.profile.gst?D.mode:'none'),l=document.getElementById('live');
     l.innerHTML=parseCents(D.amt)?`Customer pays <b>${money(t.total)}</b>${S.profile.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}
