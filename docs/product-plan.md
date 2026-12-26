@@ -7,7 +7,7 @@ A simple small-business app for people who are not tech-literate. It does the ev
 
 ## Users
 - Sole trader chasing invoices.
-- Cafe or similar with a few staff.
+- Any small business with a few staff (a cafe, a shop, a trades crew, a clinic).
 
 ## Principles
 - Organise by job, not by tool ("Get paid", not "outstanding invoice tracker").
@@ -21,14 +21,14 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 ## Free and paid
 - Free: the everyday jobs of a sole trader (invoices and who owes me, income and expenses, customers, to-dos, pricing questions).
 - Pro: sync across devices, automatic reminders, branded invoices, cash outlook, GST and BAS preparation.
-- Team (paid per site or seat): roster, timesheets, leave, stock, certificates and licences, equipment maintenance.
+- Rostering pack (paid, per site or per seat): weekly roster, hours and estimated wage cost, then timesheets, leave, certificates and licences. Stock and equipment maintenance can follow as separate packs.
 - Rule: gate extra jobs and conveniences, never access to the user's own data. Pricing figures are hypotheses to test.
 
 ## Build order
 1. Validate with the existing spreadsheet buyers (waitlist) and the clickable prototype with 5 to 8 owners.
 2. Sole-trader core, free tier, local storage only.
 3. Accounts, sync, reminders, payments (Pro).
-4. Cafe pack (Team). Show hours and estimated cost only. Do not calculate pay (awards, overtime, super and STP are legally risky).
+4. Rostering pack. Show hours and estimated cost only. Do not calculate pay (awards, overtime, super and STP are legally risky). The name is deliberately not tied to one industry.
 
 ## Architecture notes
 - One TypeScript codebase. Web app first, wrapped for the app stores early (non-technical users search the stores).
@@ -39,7 +39,7 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 ## Australia-specific points (verify with ATO and Fair Work before building)
 - Tax invoices: "Tax invoice" wording, ABN, date, description, GST amount or a statement that the total includes GST. Only GST-registered businesses issue tax invoices.
 - Show a running "set aside for GST" figure. Preparation only, not lodgement.
-- Staff records are personal information (Privacy Act). Plan encryption, Australian storage and a privacy policy before the Cafe pack.
+- Staff records are personal information (Privacy Act). Plan encryption, Australian storage and a privacy policy before the Rostering pack.
 - Competitors: Xero, MYOB, QuickBooks, Hnry (invoicing); Deputy, Tanda, Employment Hero and POS systems (staff). Win on simplicity and price.
 
 ## Decide success or failure before launch

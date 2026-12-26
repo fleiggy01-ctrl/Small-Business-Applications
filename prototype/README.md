@@ -8,15 +8,19 @@ Data is stored only in that browser (localStorage). Nothing is ever really sent.
 2. Today screen: money owed, money in this month, GST to set aside, and what needs attention.
 3. New invoice in 3 steps (who, what for, check and send). "Tax invoice" wording only when GST-registered.
 4. Friendly reminder for overdue invoices, mark as paid, Get paid list.
-5. "I have staff" users see a preview of the Cafe pack on Today.
+5. "I have staff" users get a **Team** tab (the Rostering pack): add people with an hourly rate, build a weekly roster, see hours and estimated wage cost per week and per person, spot overlapping shifts, handle overnight shifts and unpaid breaks, and copy a week to the next. The Today screen shows who is working today.
+7. Receipt photos: take a photo or choose one when adding an expense. Photos are shrunk and kept on the device only, and shown when you open the expense.
 6. My money: money in (from paid invoices), money out (expenses you add), what you made after GST, and how much to set aside for GST. Month toggle, add and delete expenses.
 
 ## Try it
-- "Try it with sample data" loads a demo business with overdue invoices.
+- "Sample data: just me" loads a sole trader with overdue invoices. "Sample data: business with staff" loads a business with four people, a week of shifts (including an overnight shift and one deliberate overlap) and invoices.
+- More > "Switch to I have staff" turns the Team tab on or off.
 - More > "Start again from the beginning" clears everything.
 
 ## Design notes
 - Everything Australia-specific (GST rate, ABN, invoice title) is in the `REGION` object at the top of the script.
 - Money is handled in whole cents. Icons are inline SVG (emoji fail on some devices).
-- Not yet built: team, stock, accounts, sync, real sending, PDF, accessibility audit.
+- The roster shows hours and an estimate only. It does not calculate pay (no award rates, overtime, leave loading or super).
+- Receipt photos live in this browser only. They do not sync, and clearing browser data removes them.
+- Not yet built: timesheets, leave, licences and certificates, stock, accounts, sync, real sending, PDF, accessibility audit.
 - GST rules and tax-invoice wording are from general knowledge. Check with the ATO before release.
