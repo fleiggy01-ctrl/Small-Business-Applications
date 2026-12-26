@@ -63,7 +63,8 @@ textarea{min-height:88px;resize:vertical}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ---------- Region pack: everything Australia-specific lives here (swap for other countries later) ---------- */
-const REGION={code:'AU',currency:'AUD',locale:'en-AU',taxName:'GST',taxRate:0.10,idLabel:'ABN',taxInvoiceTitle:'Tax invoice',plainInvoiceTitle:'Invoice',leaveHoursPerDay:7.6};
+const REGION={code:'AU',currency:'AUD',locale:'en-AU',taxName:'GST',taxRate:0.10,idLabel:'ABN',taxInvoiceTitle:'Tax invoice',plainInvoiceTitle:'Invoice',leave:{annualWeeks:4,shiftWorkerWeeks:5,personalWeeks:2,fullTimeHours:38,weekdays:5}};
+const PERSONAL="Sick or carer's leave";
 
 /* ---------- Small helpers ---------- */
 const KEY='easybiz-proto-v1';
@@ -96,7 +97,9 @@ const ic=(n,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill=
 
 /* ---------- State ---------- */
 let S=JSON.parse(localStorage.getItem(KEY)||'null');
-if(S){S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];}
+if(S){S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];
+  S.staff.forEach(q=>{if(!q.emp){const tr=(q.open||0)>0||(q.accr||0)>0;q.emp=tr?'full':'casual';q.hrs=tr?38:0;q.start=q.asOf||today();q.adjA=q.open||0;q.adjP=0;delete q.open;delete q.accr;delete q.asOf}});
+  S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});}
 let R={view:S?'today':'welcome'};   // current screen
 let D=null;                          // invoice draft
 let F={name:'',abn:'',pay:'',gst:true,type:'solo'}; // setup form
@@ -134,7 +137,7 @@ const weekStart=d=>{const x=new Date(d+'T12:00:00');return addDays(d,-((x.getDay
 const dm=d=>new Date(d+'T12:00:00').toLocaleDateString(REGION.locale,{day:'numeric',month:'short'});
 const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 const fmtTime=t=>{let[h,m]=t.split(':').map(Number);const ap=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+' '+ap};
-const hrs=m=>(Math.round(m/60*100)/100)+' h';
+const hrs=m=>(Math.round(m/60*100)/100)+'\u00a0h';
 const dn=d=>Math.round(Date.parse(d+'T00:00:00Z')/864e5);
 const person=id=>S.staff.find(x=>x.id===id);
 function shiftCalc(x){const s=toMin(x.start),e=toMin(x.end),dur=(e-s+1440)%1440;return{dur,paid:dur-(x.brk||0),overnight:e<s}}
@@ -158,18 +161,21 @@ function shiftPreview(){
 }
 
 /* ---------- Timesheets and leave helpers (hours only, never pay) ---------- */
-const hh=h=>(Math.round(h*100)/100)+' h';
+const hh=h=>(Math.round(h*100)/100)+'\u00a0h';
 const dshort=d=>DAYS[(new Date(d+'T12:00:00').getDay()+6)%7].slice(0,3)+' '+dm(d);
 const workedOf=x=>x.act?{...x,...x.act}:x;
 function weekdaysBetween(a,b){let n=0;for(let d=a;d<=b&&n<400;d=addDays(d,1)){const w=(new Date(d+'T12:00:00').getDay()+6)%7;if(w<5)n++}return n}
 const onLeave=x=>S.leave.some(l=>l.staff===x.staff&&l.from<=x.date&&l.to>=x.date);
-const leaveTracked=p=>(p.open||0)>0||(p.accr||0)>0;
-function leaveBal(p){
-  const t=today(),asOf=p.asOf||'0000-00-00';
-  const acc=p.accr>0&&p.asOf?Math.round(Math.max(0,dn(t)-dn(p.asOf))/7*p.accr*100)/100:0;
-  const en=S.leave.filter(l=>l.staff===p.id&&l.type==='Annual leave'&&l.from>asOf);
-  const taken=en.filter(l=>l.from<=t).reduce((n,l)=>n+l.hours,0),planned=en.filter(l=>l.from>t).reduce((n,l)=>n+l.hours,0);
-  const now=(p.open||0)+acc-taken;return{now,after:now-planned,acc,taken,planned};
+const EMP={full:'Full time',part:'Part time',casual:'Casual'};
+const leaveTracked=q=>!!q&&q.emp!=='casual'&&(q.hrs||0)>0;
+const dayHours=q=>Math.round(((q&&q.hrs)||REGION.leave.fullTimeHours)/REGION.leave.weekdays*100)/100;
+function autoHours(){const n=weekdaysBetween(LV.from,LV.to)||1;return String(Math.round(n*dayHours(LV.staff&&person(LV.staff))*100)/100)}
+function leaveBal(q){
+  const t=today(),start=q.start||t,weeks=Math.max(0,dn(t)-dn(start))/7,L=REGION.leave,hrs=q.hrs||0;
+  const mk=(type,perWeek,adj)=>{const en=S.leave.filter(l=>l.staff===q.id&&l.type===type&&l.from>=start);
+    const taken=en.filter(l=>l.from<=t).reduce((n,l)=>n+l.hours,0),planned=en.filter(l=>l.from>t).reduce((n,l)=>n+l.hours,0);
+    const now=adj+weeks*perWeek-taken;return{now,after:now-planned,taken,planned,perWeek}};
+  return{ann:mk('Annual leave',hrs*(q.annualWeeks||L.annualWeeks)/52,q.adjA||0),per:mk(PERSONAL,hrs*L.personalWeeks/52,q.adjP||0)};
 }
 function tsStats(ws){
   const t=today(),list=S.shifts.filter(x=>x.date>=ws&&x.date<=addDays(ws,6)&&x.date<=t).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
@@ -196,14 +202,15 @@ const leaveLine=d=>{const l=S.leave.filter(x=>x.from<=d&&x.to>=d);return l.lengt
 function leavePreview(){
   if(!LV.from||!LV.to)return'';
   if(LV.to<LV.from)return'<span style="color:var(--red)">The last day is before the first day.</span>';
-  const n=weekdaysBetween(LV.from,LV.to),h=parseFloat(LV.hours)||0,p=LV.staff&&person(LV.staff);
+  const n=weekdaysBetween(LV.from,LV.to),h=parseFloat(LV.hours)||0,q=LV.staff&&person(LV.staff);
   let t=n+(n===1?' weekday':' weekdays')+' · <b>'+hh(h)+'</b>';
-  if(p){
-    if(LV.type==='Annual leave'&&leaveTracked(p)){const b=leaveBal(p);
-      if(LV.from<=(p.asOf||'0000-00-00'))t+='<br><span class="mute">This is before the balance date, so it will not change their balance.</span>';
-      else{const after=b.after-h;t+='<br>Balance afterwards: <b'+(after<0?' style="color:var(--red)"':'')+'>'+hh(after)+'</b>'+(after<0?' (more than they have)':'')}}
-    const c=S.shifts.filter(x=>x.staff===p.id&&x.date>=LV.from&&x.date<=LV.to).length;
-    if(c)t+='<br><span style="color:var(--red)">'+esc(p.name)+' is rostered for '+c+(c===1?' shift':' shifts')+' in this time.</span>';
+  if(q){
+    if(q.emp==='casual'&&LV.type!=='Other leave')t+='<br><span class="mute">Casual staff do not build up paid '+(LV.type==='Annual leave'?'annual':'sick or carer\'s')+' leave, so no balance changes. It is recorded so the roster stays right.</span>';
+    else if(leaveTracked(q)&&LV.type!=='Other leave'){const b=leaveBal(q),k=LV.type==='Annual leave'?b.ann:b.per,nm=LV.type==='Annual leave'?'annual leave':'sick or carer\'s leave';
+      if(LV.from<(q.start||''))t+='<br><span class="mute">This is before their start date, so it will not change their balance.</span>';
+      else{const after=k.after-h;t+='<br>'+nm.charAt(0).toUpperCase()+nm.slice(1)+' balance afterwards: <b'+(after<0?' style="color:var(--red)"':'')+'>'+hh(after)+'</b>'+(after<0?' (more than they have built up)':'')}}
+    const c=S.shifts.filter(x=>x.staff===q.id&&x.date>=LV.from&&x.date<=LV.to).length;
+    if(c)t+='<br><span style="color:var(--red)">'+esc(q.name)+' is rostered for '+c+(c===1?' shift':' shifts')+' in this time.</span>';
   }
   return t;
 }
@@ -231,12 +238,11 @@ function seedStaff(){
    {no:1002,cust:'c2',desc:'Morning tea for 40',mode:'add',amt:32000,issued:addDays(t,-9),due:addDays(t,5),reminders:[]},
    {no:1003,cust:'c1',desc:'Breakfast meeting',mode:'incl',amt:19800,issued:addDays(t,-5),due:addDays(t,9),paidOn:t,reminders:[]}];S.nextNo=1004;
   S.expenses=[{id:'e1',desc:'Milk and coffee beans',amt:41200,cat:'Supplies',date:addDays(t,-1),gst:true},{id:'e2',desc:'Cleaning supplies',amt:12800,cat:'Supplies',date:addDays(t,-3),gst:true}];
-  S.staff=[{id:'p1',name:'Ali',rate:2850},{id:'p2',name:'Bea',rate:2600},{id:'p3',name:'Chen',rate:3120},{id:'p4',name:'Dana',rate:2400}];
+  S.staff=[{id:'p1',name:'Ali',rate:2850,emp:'full',hrs:38,start:addDays(t,-140),adjA:0,adjP:0},{id:'p2',name:'Bea',rate:2600,emp:'part',hrs:24,start:addDays(t,-140),adjA:0,adjP:0},{id:'p3',name:'Chen',rate:3120,emp:'casual',hrs:0,start:addDays(t,-140)},{id:'p4',name:'Dana',rate:2400,emp:'part',hrs:12,start:addDays(t,-70),adjA:0,adjP:0}];
   const L=[[0,'p1','06:30','14:30',30],[0,'p2','10:00','16:00',30],[1,'p1','06:30','14:30',30],[1,'p3','08:00','16:00',30],[2,'p1','06:30','14:30',30],[2,'p1','13:00','17:00',0],[2,'p2','10:00','16:00',30],
     [3,'p3','06:30','14:30',30],[3,'p4','11:00','17:00',30],[4,'p1','06:30','14:30',30],[4,'p3','18:00','01:00',30],[5,'p2','07:00','15:00',30],[5,'p4','08:00','14:00',30],[6,'p3','08:00','14:00',30]];
   S.shifts=L.map((r,i)=>({id:'s'+i,staff:r[1],date:addDays(ws,r[0]),start:r[2],end:r[3],brk:r[4]}));
-  S.staff[0]={...S.staff[0],open:76,accr:2.92,asOf:addDays(t,-28)};S.staff[1]={...S.staff[1],open:40,accr:1.5,asOf:addDays(t,-28)};S.staff[3]={...S.staff[3],open:20,accr:1.2,asOf:addDays(t,-28)};
-  S.leave=[{id:'l1',staff:'p1',type:'Annual leave',from:addDays(ws,7),to:addDays(ws,11),hours:38},{id:'l2',staff:'p2',type:'Sick leave',from:addDays(ws,-5),to:addDays(ws,-5),hours:7.6},{id:'l3',staff:'p4',type:'Annual leave',from:addDays(ws,3),to:addDays(ws,3),hours:7.6}];
+  S.leave=[{id:'l1',staff:'p1',type:'Annual leave',from:addDays(ws,7),to:addDays(ws,11),hours:38},{id:'l2',staff:'p2',type:PERSONAL,from:addDays(ws,-5),to:addDays(ws,-5),hours:4.8},{id:'l3',staff:'p4',type:'Annual leave',from:addDays(ws,3),to:addDays(ws,3),hours:5.5}];
   S.shifts.forEach(x=>{if(x.date>=t)return;const d=dn(x.date)-dn(ws);if(d<=1)x.ok=true;if(x.id==='s4'){x.ok=true;x.act={start:'06:30',end:'15:00',brk:30}}});
   save();
 }
@@ -408,12 +414,18 @@ function vShift(){
 <div class="card" style="margin-top:16px" id="slive">${shiftPreview()}</div>
 ${SH.err?`<p class="err">${esc(SH.err)}</p>`:''}<button class="btn" data-a="saveshift">${SH.worked?'Save hours':'Save shift'}</button></main>`+tabs();
 }
+const EMPHINT={full:'Full time staff build up paid annual leave and sick or carer\'s leave under the national standards.',part:'Part time staff build up the same leave, in proportion to their usual hours.',casual:'Casual staff do not build up paid annual or sick leave. They usually get a loading in their pay instead.'};
 function vPeople(){
-  const list=S.staff.map(p=>`<button class="item" data-a="openperson" data-id="${p.id}"><div class="row"><b>${esc(p.name)}</b><span>${money(p.rate)} per hour</span></div>${leaveTracked(p)?`<div class="mute">Annual leave: ${hh(leaveBal(p).now)}</div>`:''}</button>`).join('');
-  return wrap(topbar('People','team'),`<p class="mute">The hourly rate is only used to estimate wage costs.</p>${list||'<p class="mute">No one added yet.</p>'}
+  const list=S.staff.map(q=>`<button class="item" data-a="openperson" data-id="${q.id}"><div class="row"><b>${esc(q.name)}</b><span>${money(q.rate)} per hour</span></div><div class="mute">${EMP[q.emp]||''}${q.emp!=='casual'?' · '+hh(q.hrs)+' a week':''}${leaveTracked(q)?' · annual leave '+hh(leaveBal(q).ann.now):''}</div></button>`).join('');
+  return wrap(topbar('People','team'),`<p class="mute">Hourly rates only estimate wage costs. Employment type and hours work out leave balances.</p>${list||'<p class="mute">No one added yet.</p>'}
 <h3>${PD.id?'Edit person':'Add a person'}</h3><div class="card"><label for="p-name" style="margin-top:0">Name</label><input id="p-name" data-b="PD.name" value="${esc(PD.name)}" autocomplete="off"><label for="p-rate">Hourly rate ($)</label><input id="p-rate" data-b="PD.rate" value="${esc(PD.rate)}" inputmode="decimal" placeholder="e.g. 28.50">
-<label for="p-open">Annual leave balance now (hours) <span class="mute">(optional)</span></label><input id="p-open" data-b="PD.open" value="${esc(PD.open)}" inputmode="decimal" placeholder="e.g. 76">
-<label for="p-accr">Leave builds up each week (hours) <span class="mute">(optional)</span></label><input id="p-accr" data-b="PD.accr" value="${esc(PD.accr)}" inputmode="decimal" placeholder="e.g. 2.9"><p class="mute" style="margin-top:6px;font-size:14px">For a full-time 38 hour week, the national standard is about 2.9 hours a week. Check your award or agreement. Leave it blank for casuals.</p>
+<label>How are they employed?</label><div class="choices three">${[['full','Full time'],['part','Part time'],['casual','Casual']].map(([k,l])=>`<button class="choice ${PD.emp===k?'on':''}" data-a="pemp" data-v="${k}">${l}</button>`).join('')}</div><p class="mute" style="margin-top:6px;font-size:14px">${EMPHINT[PD.emp]} Awards and agreements can give more.</p>
+${PD.emp!=='casual'?`<label for="p-hrs">Usual hours per week</label><input id="p-hrs" data-b="PD.hrs" value="${esc(PD.hrs)}" inputmode="decimal" placeholder="e.g. 24">
+<label for="p-start">When did they start?</label><input id="p-start" type="date" data-b="PD.start" value="${esc(PD.start)}" max="${today()}"><p class="mute" style="margin-top:6px;font-size:14px">Leave builds up from this day. For existing staff, use the day they really started.</p>
+<details data-d="adj" ${PD.adjOpen||PD.adjA||PD.adjP||PD.five?'open':''} style="margin-top:12px"><summary style="font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center">Adjust balances (optional)</summary>
+<label for="p-adja">Annual leave: add or take off hours</label><input id="p-adja" data-b="PD.adjA" value="${esc(PD.adjA)}" inputmode="decimal" placeholder="e.g. 8 or -4">
+<label for="p-adjp">Sick or carer's leave: add or take off hours</label><input id="p-adjp" data-b="PD.adjP" value="${esc(PD.adjP)}" inputmode="decimal" placeholder="e.g. 8 or -4">
+<label>Annual leave per year</label><div class="choices"><button class="choice ${!PD.five?'on':''}" data-a="pfive" data-v="0">4 weeks (usual)</button><button class="choice ${PD.five?'on':''}" data-a="pfive" data-v="1">5 weeks (some shift workers)</button></div></details>`:''}
 ${PD.err?`<p class="err">${esc(PD.err)}</p>`:''}<div class="stack" style="margin-top:14px"><button class="btn" data-a="addperson">${PD.id?'Save changes':'Add person'}</button>${PD.id?`<button class="btn alt" data-a="nav" data-v="people">Cancel</button>`:''}</div></div>`);
 }
 function vSheets(){
@@ -448,22 +460,23 @@ function tsPreview(x){
 }
 function vLeave(){
   if(!S.staff.length)return wrap(teamHead('Team'),`<div class="card"><b>Add your people first</b><button class="btn" data-a="nav" data-v="people" style="margin-top:10px">Add people</button></div>`);
-  const t=today(),cards=S.staff.map(p=>{const tr=leaveTracked(p),b=leaveBal(p);
-    return`<div class="card"><div class="row"><b>${esc(p.name)}</b><button class="btn small alt" data-a="newleave" data-id="${p.id}">${ic('plus',18)} Add leave</button></div>${tr?`<div class="row" style="margin-top:8px"><span class="mute">Annual leave now</span><b${b.now<0?' style="color:var(--red)"':''}>${hh(b.now)}</b></div><div class="row"><span class="mute">After booked leave</span><b${b.after<0?' style="color:var(--red)"':''}>${hh(b.after)}</b></div>`:`<div class="mute" style="margin-top:6px">Balance not tracked. Add a starting balance under People if you want it.</div>`}</div>`}).join('');
-  const list=[...S.leave].sort((a,b)=>b.from.localeCompare(a.from)).map(l=>{const p=person(l.staff);
-    return`<button class="item" data-a="openleave" data-id="${l.id}"><div class="row"><b>${esc(p?p.name:'Removed person')}</b><span class="pill ${l.from>t?'open':'paid'}">${l.from>t?'Booked':'Taken'}</span></div><div class="row"><span class="mute">${esc(l.type)} · ${l.from===l.to?dm(l.from):dm(l.from)+' – '+dm(l.to)}</span><span>${hh(l.hours)}</span></div></button>`}).join('');
+  const t=today(),neg=v=>v<0?' style="color:var(--red)"':'',cards=S.staff.map(q=>{const tr=leaveTracked(q),b=tr&&leaveBal(q);
+    return`<div class="card"><div class="row"><div><b>${esc(q.name)}</b> <span class="mute">${EMP[q.emp]||''}</span></div><button class="btn small alt" data-a="newleave" data-id="${q.id}">${ic('plus',18)} Add leave</button></div>${tr?`<div class="row" style="margin-top:8px"><span class="mute">Annual leave now</span><b${neg(b.ann.now)}>${hh(b.ann.now)}</b></div><div class="row"><span class="mute">After booked leave</span><b${neg(b.ann.after)}>${hh(b.ann.after)}</b></div><div class="row"><span class="mute">Sick or carer's leave now</span><b${neg(b.per.now)}>${hh(b.per.now)}</b></div>`:`<div class="mute" style="margin-top:6px">Casual staff do not build up paid annual or sick leave.</div>`}</div>`}).join('');
+  const list=[...S.leave].sort((a,b)=>b.from.localeCompare(a.from)).map(l=>{const q=person(l.staff);
+    return`<button class="item" data-a="openleave" data-id="${l.id}"><div class="row"><b>${esc(q?q.name:'Removed person')}</b><span class="pill ${l.from>t?'open':'paid'}">${l.from>t?'Booked':'Taken'}</span></div><div class="row"><span class="mute">${esc(l.type)} · ${l.from===l.to?dm(l.from):dm(l.from)+' – '+dm(l.to)}</span><span>${hh(l.hours)}</span></div></button>`}).join('');
   return wrap(teamHead('Team'),`${teamTabs('leave')}${cards}<h3>Leave booked and taken</h3>${list||'<p class="mute">No leave recorded yet.</p>'}
-<p class="mute" style="font-size:14px;margin-top:16px">A guide only. It assumes ${REGION.leaveHoursPerDay} hours per weekday and does not know about public holidays, part-time hours or your award. Check your obligations with Fair Work or your accountant.</p>`);
+<p class="mute" style="font-size:14px;margin-top:16px">A guide only. Full and part time staff build up 4 weeks of paid annual leave and 10 days of paid sick or carer's leave a year, in proportion to their usual hours (the National Employment Standards). Awards and agreements can give more, and some shift workers get 5 weeks. This estimate counts calendar weeks from the start date and does not know about public holidays or unpaid leave. Check with Fair Work or your accountant.</p>`);
 }
 function vLeaveAdd(){
   return`<header><button class="back" data-a="lvback">‹ Back</button><h1>Add leave</h1></header><main>
 <label style="margin-top:0">Who?</label><div class="choices">${S.staff.map(p=>`<button class="choice ${LV.staff===p.id?'on':''}" data-a="lvpick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>
-<label>What kind?</label><div class="choices three">${['Annual leave','Sick leave','Other leave'].map(k=>`<button class="choice ${LV.type===k?'on':''}" data-a="lvtype" data-v="${k}">${k.replace(' leave','')}</button>`).join('')}</div>
+<label>What kind?</label><div class="choices three">${['Annual leave',PERSONAL,'Other leave'].map(k=>`<button class="choice ${LV.type===k?'on':''}" data-a="lvtype" data-v="${k}">${k.replace(' leave','')}</button>`).join('')}</div>
 <div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><label for="l-from">First day</label><input id="l-from" type="date" data-b="LV.from" data-live="leave" value="${esc(LV.from)}"></div><div style="flex:1"><label for="l-to">Last day</label><input id="l-to" type="date" data-b="LV.to" data-live="leave" value="${esc(LV.to)}"></div></div>
-<label for="l-hours">Hours of leave</label><input id="l-hours" data-b="LV.hours" data-live="leave" value="${esc(LV.hours)}" inputmode="decimal"><p class="mute" style="margin-top:6px;font-size:14px">Worked out as ${REGION.leaveHoursPerDay} hours for each weekday. Change it if they work different hours.</p>
+<label for="l-hours">Hours of leave</label><input id="l-hours" data-b="LV.hours" data-live="leave" value="${esc(LV.hours)}" inputmode="decimal"><p class="mute" style="margin-top:6px;font-size:14px">Worked out as ${dayHours(LV.staff&&person(LV.staff))} hours for each weekday, from their usual weekly hours. Change it if they work different days.</p>
 <div class="card" style="margin-top:12px" id="llive">${leavePreview()}</div>
 ${LV.err?`<p class="err">${esc(LV.err)}</p>`:''}<button class="btn" data-a="savelv">Save leave</button></main>`+tabs();
 }
+const blankPerson=()=>({name:'',rate:'',emp:'full',hrs:String(REGION.leave.fullTimeHours),start:today(),adjA:'',adjP:'',five:false,err:null});
 function vSoon(){const n={money:['My money','Income, expenses, what to set aside for tax and your cash outlook.'],more:['More','Settings, your business details and help.']}[R.view];
   return wrap(topbar(n[0]),`<div class="card soon"><b>Coming next</b><p class="mute">${n[1]}</p></div>${R.view==='more'?`<div class="stack"><button class="btn alt" data-a="settype">${S.profile.type==='staff'?'Switch to "Just me"':'Switch to "I have staff"'}</button><button class="btn alt" data-a="demo">Reload sample data: just me</button><button class="btn alt" data-a="demostaff">Reload sample data: business with staff</button><button class="btn warn" data-a="reset">Start again from the beginning</button></div>`:''}`);}
 
@@ -499,7 +512,7 @@ function toast(t){const e=document.getElementById('toast');e.textContent=t;e.sty
 
 /* ---------- Actions ---------- */
 const A={
-  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD={name:'',rate:'',open:'',accr:'',err:null};go(e.v)},
+  nav:e=>{M=null;if(!S&&e.v!=='welcome')return;if(e.v==='people')PD=blankPerson();go(e.v)},
   type:e=>{F={name:'',abn:'',pay:'',gst:true,type:e.t};go('setup')},
   fgst:e=>{F.gst=e.v==='1';F.err=null;render()},
   demo:()=>{seed();go('today');toast('Sample data loaded')},
@@ -582,9 +595,9 @@ const A={
   tsshare:()=>{M={share:true,text:tsText(R.week||weekStart(today()))};render()},
   copytext:()=>{const t=document.getElementById('share-t');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(M.text).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
   sharetext:()=>{navigator.share({title:'Timesheet summary',text:M.text}).catch(()=>{})},
-  newleave:e=>{const t=today();LV={staff:e&&e.id||null,type:'Annual leave',from:t,to:t,hours:String(REGION.leaveHoursPerDay),edited:false,err:null};LV.hours=String(Math.round(Math.max(1,weekdaysBetween(t,t))*REGION.leaveHoursPerDay*100)/100);go('leaveadd',{week:R.week})},
+  newleave:e=>{const t=today();LV={staff:e&&e.id||null,type:'Annual leave',from:t,to:t,hours:'',edited:false,err:null};LV.hours=autoHours();go('leaveadd',{week:R.week})},
   lvback:()=>go('leave',{week:R.week}),
-  lvpick:e=>{LV.staff=e.id;LV.err=null;render()},
+  lvpick:e=>{LV.staff=e.id;LV.err=null;if(!LV.edited&&LV.from&&LV.to&&LV.to>=LV.from)LV.hours=autoHours();render()},
   lvtype:e=>{LV.type=e.v;LV.err=null;render()},
   savelv:()=>{
     if(!LV.staff)return LV.err='Please choose who.',render();
@@ -594,15 +607,21 @@ const A={
     S.leave.push({id:'l'+Date.now(),staff:LV.staff,type:LV.type,from:LV.from,to:LV.to,hours:Math.round(h*100)/100});save();toast('Leave saved');go('leave',{week:R.week})},
   openleave:e=>{M={leave:e.id};render()},
   dellv:e=>{S.leave=S.leave.filter(x=>x.id!==e.id);save();M=null;toast('Leave deleted');render()},
-  editperson:e=>{const q=person(e.id);M=null;PD={id:q.id,name:q.name,rate:(q.rate/100).toFixed(2),open:leaveTracked(q)?String(Math.round(leaveBal(q).now*100)/100):'',accr:q.accr?String(q.accr):'',err:null};PD.o0=PD.open;PD.a0=PD.accr;render();window.scrollTo(0,document.body.scrollHeight)},
+  pemp:e=>{PD.emp=e.v;PD.err=null;if(e.v==='full'&&!String(PD.hrs).trim())PD.hrs=String(REGION.leave.fullTimeHours);if(e.v==='part'&&PD.hrs===String(REGION.leave.fullTimeHours)&&!PD.id)PD.hrs='';render()},
+  pfive:e=>{PD.five=e.v==='1';render()},
+  editperson:e=>{const q=person(e.id);M=null;PD={id:q.id,name:q.name,rate:(q.rate/100).toFixed(2),emp:q.emp||'casual',hrs:q.hrs?String(q.hrs):'',start:q.start||today(),adjA:q.adjA?String(q.adjA):'',adjP:q.adjP?String(q.adjP):'',five:(q.annualWeeks||4)===5,err:null};render();window.scrollTo(0,document.body.scrollHeight)},
   addperson:()=>{
     if(!PD.name.trim())return PD.err='Please enter a name.',render();
     const r=parseCents(PD.rate);if(!r)return PD.err='Please enter an hourly rate, like 28.50.',render();
-    const num=v=>{const x=String(v||'').trim();if(!x)return 0;const n=parseFloat(x);return isFinite(n)&&n>=0?n:NaN},open=num(PD.open),accr=num(PD.accr);
-    if(isNaN(open)||isNaN(accr))return PD.err='Leave hours must be a number, like 76 or 2.9.',render();
-    if(PD.id){const q=person(PD.id);q.name=PD.name.trim();q.rate=r;if(PD.open!==PD.o0||PD.accr!==PD.a0){q.open=open;q.accr=accr;q.asOf=today()}toast('Changes saved')}
-    else{S.staff.push({id:'p'+Date.now(),name:PD.name.trim(),rate:r,open,accr,asOf:today()});toast(PD.name.trim()+' added')}
-    save();PD={name:'',rate:'',open:'',accr:'',err:null};render()},
+    let hrs=0,start=PD.start||today(),adjA=0,adjP=0;
+    if(PD.emp!=='casual'){hrs=parseFloat(PD.hrs);if(!(hrs>0&&hrs<=80))return PD.err='Please enter their usual hours per week, like 38 or 24.',render();
+      if(!PD.start)return PD.err='Please pick the day they started.',render();
+      if(PD.start>today())return PD.err='The start date cannot be in the future.',render();
+      const num=v=>{const x=String(v||'').trim();if(!x)return 0;const n=Number(x);return isFinite(n)?n:NaN};adjA=num(PD.adjA);adjP=num(PD.adjP);
+      if(isNaN(adjA)||isNaN(adjP))return PD.err='Balance adjustments must be numbers, like 8 or -4.',render()}
+    const f={name:PD.name.trim(),rate:r,emp:PD.emp,hrs,start,adjA,adjP,annualWeeks:PD.five?REGION.leave.shiftWorkerWeeks:REGION.leave.annualWeeks};
+    if(PD.id){Object.assign(person(PD.id),f);toast('Changes saved')}else{S.staff.push({id:'p'+Date.now(),...f});toast(f.name+' added')}
+    save();PD=blankPerson();render()},
   copywk:()=>{M={copy:true};render()},
   docopy:()=>{const ws=R.week||weekStart(today());let n=0;
     weekStats(ws).list.forEach(x=>{const nd=addDays(x.date,7);if(!S.shifts.some(o=>o.staff===x.staff&&o.date===nd&&o.start===x.start&&o.end===x.end)){S.shifts.push({...x,id:'s'+Date.now()+Math.random().toString(36).slice(2,6),date:nd});n++}});
@@ -615,12 +634,13 @@ document.addEventListener('input',ev=>{
   if(ev.target.dataset.live==='ts'){const l=document.getElementById('tlive'),x=S.shifts.find(q=>q.id===TS.id);if(l&&x)l.innerHTML=tsPreview(x)}
   if(ev.target.dataset.live==='leave'){
     if(ev.target.id==='l-hours')LV.edited=true;
-    else if(!LV.edited&&LV.from&&LV.to&&LV.to>=LV.from){LV.hours=String(Math.round(weekdaysBetween(LV.from,LV.to)*REGION.leaveHoursPerDay*100)/100);const h=document.getElementById('l-hours');if(h)h.value=LV.hours}
+    else if(!LV.edited&&LV.from&&LV.to&&LV.to>=LV.from){LV.hours=autoHours();const h=document.getElementById('l-hours');if(h)h.value=LV.hours}
     const l=document.getElementById('llive');if(l)l.innerHTML=leavePreview()}
   if(ev.target.dataset.live==='shift'){const l=document.getElementById('slive');if(l)l.innerHTML=shiftPreview()}
   if(ev.target.dataset.live==='inv'){const t=calc(parseCents(D.amt),S.profile.gst?D.mode:'none'),l=document.getElementById('live');
     l.innerHTML=parseCents(D.amt)?`Customer pays <b>${money(t.total)}</b>${S.profile.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}
 });
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d&&d.dataset&&d.dataset.d==='adj'&&PD)PD.adjOpen=d.open},true);
 document.addEventListener('change',async ev=>{
   if(!ev.target.dataset.file)return;const f=ev.target.files&&ev.target.files[0];if(!f)return;
   if(!/^image\//.test(f.type)){E.err='Please choose a photo.';return render()}
