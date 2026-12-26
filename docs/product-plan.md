@@ -35,6 +35,8 @@ Records live on the device. For the prototype the safety net is a backup file (w
 - Saving a file from a webview needs native plugins (for example Capacitor Filesystem and Share), because the browser download trick used in the prototype is not reliable inside iOS and Android webviews.
 - Ask the system to keep the app's storage (done in the prototype with navigator.storage.persist) and move records to a native database (SQLite) before release, since browser-style storage can be cleared when the phone is short of space.
 - Plan optional accounts with encrypted cloud backup and sync across devices as a Pro feature. If accounts are offered, the stores require an in-app way to delete the account and its data, a privacy policy, and accurate data-collection disclosures (Apple's privacy labels, Google Play's Data safety form). Check each store's current rules before submitting.
+
+See `docs/store-packaging-plan.md` for the verified requirements, the decisions needed, the release steps and the device checklist. The storage layer described there is already in the app, and `app/` holds the starting project.
 - Paid features sold inside the app go through Apple's and Google's in-app purchase systems, which take a share of each sale. Check current rates and rules.
 
 ## Wages in My money

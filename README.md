@@ -12,6 +12,7 @@ Tip: on the first screen, tap "Sample data: just me" or "Sample data: business w
 - [Product plan](docs/product-plan.md): goals, free and paid tiers, build order and risks.
 - [Spreadsheet review](docs/spreadsheet-review.md): review of the original "Small Business Toolkit" spreadsheets.
 - [First-time user review](docs/first-time-user-review.md) and [what was done about it](docs/review-follow-up.md).
+- [Store packaging plan](docs/store-packaging-plan.md) and the [store app project](app/README.md): what Apple and Google require, decisions, steps, and a Capacitor project that wraps the prototype.
 - [Tester script](docs/tester-script.md): how to run a 25-minute session with a small business owner, with tasks, success checks and what to watch for.
 - [Tester handout](docs/tester-handout.md): a one-page note to send to testers beforehand.
 - [Tester results template](docs/tester-results-template.csv): one row per tester per task.

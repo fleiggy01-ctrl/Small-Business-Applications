@@ -53,7 +53,10 @@ textarea{min-height:88px;resize:vertical}
 .soon{opacity:.75;border-style:dashed}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .modal .sheet{background:#fff;width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:20px;max-height:90vh;overflow:auto}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d2a27;color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;z-index:20;display:none;max-width:90%}
+header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+nav.tabs{padding-bottom:env(safe-area-inset-bottom,0px)}
+.modal .sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d2a27;color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;z-index:20;display:none;max-width:90%}
 .choices.four{grid-template-columns:repeat(4,1fr)}.choices.four .choice{font-size:14px;padding:12px 2px}
 .thumb{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--line);display:block;margin:8px 0 12px}
 .tbtn{background:transparent;border:2px solid #fff;color:#fff;border-radius:8px;font:inherit;font-weight:700;padding:6px 14px;margin-left:10px;min-height:40px;cursor:pointer}
@@ -74,6 +77,17 @@ const PERSONAL="Sick or carer's leave";
 
 /* ---------- Small helpers ---------- */
 const KEY='easybiz-proto-v1';
+/* Inside the Apple and Google store apps (Capacitor) records go to native storage, because the phone can
+   reclaim browser storage when space runs low. In a normal browser nothing changes. */
+const NATIVE=!!(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'&&Capacitor.isNativePlatform());
+const plug=n=>(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins[n])||null;
+const useNativeStore=()=>NATIVE&&!!plug('Preferences'),useFS=()=>NATIVE&&!!plug('Filesystem');
+let storeQueue=Promise.resolve();
+const Store={
+  async load(){if(useNativeStore()){const r=await plug('Preferences').get({key:KEY});return r&&r.value?JSON.parse(r.value):null}return JSON.parse(localStorage.getItem(KEY)||'null')},
+  save(json){if(useNativeStore())storeQueue=storeQueue.then(()=>plug('Preferences').set({key:KEY,value:json})).catch(()=>{});else localStorage.setItem(KEY,json)},
+  remove(){if(useNativeStore())storeQueue=storeQueue.then(()=>plug('Preferences').remove({key:KEY})).catch(()=>{});try{localStorage.removeItem(KEY)}catch(e){}}
+};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>(c/100).toLocaleString(REGION.locale,{style:'currency',currency:REGION.currency});
 const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
@@ -102,7 +116,7 @@ const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cash:'M3 7h18v10H3zM12 9.5a2
 const ic=(n,sz=24)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;flex:none"><path d="${P[n]}"/></svg>`;
 
 /* ---------- State ---------- */
-let S=JSON.parse(localStorage.getItem(KEY)||'null');
+let S=NATIVE?null:JSON.parse(localStorage.getItem(KEY)||'null');
 function normalize(){
   if(!S)return;
   S.customers=S.customers||[];S.invoices=S.invoices||[];S.expenses=S.expenses||[];S.staff=S.staff||[];S.shifts=S.shifts||[];S.leave=S.leave||[];S.docs=S.docs||[];S.items=S.items||[];S.supps=S.supps||[];S.moves=S.moves||[];
@@ -130,11 +144,11 @@ let BZ=null;                         // business details draft
 let IE=null;                         // invoice edit draft
 let CU=null;                         // customer edit draft
 let BKERR='';                        // backup restore error
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const save=()=>Store.save(JSON.stringify(S));
 const cust=id=>S.customers.find(c=>c.id===id);
 
 /* ---------- Receipt photos: compressed, kept on this device (IndexedDB) ---------- */
-const DB={
+const IDB={
   open(){return this._p||(this._p=new Promise((res,rej)=>{const r=indexedDB.open('easybiz-receipts',1);r.onupgradeneeded=()=>r.result.createObjectStore('r');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('r',mode),q=fn(t.objectStore('r'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
   put(id,v){return this.tx('readwrite',o=>o.put(v,id))},
@@ -142,6 +156,22 @@ const DB={
   del(id){return this.tx('readwrite',o=>o.delete(id))},
   clear(){return this.tx('readwrite',o=>o.clear())},
   keys(){return this.tx('readonly',o=>o.getAllKeys())}
+};
+const FS={
+  path:id=>'receipts/'+id+'.txt',
+  async put(id,v){await plug('Filesystem').writeFile({path:this.path(id),data:v,directory:'DATA',encoding:'utf8',recursive:true})},
+  async get(id){try{const r=await plug('Filesystem').readFile({path:this.path(id),directory:'DATA',encoding:'utf8'});return r.data}catch(e){return undefined}},
+  async del(id){try{await plug('Filesystem').deleteFile({path:this.path(id),directory:'DATA'})}catch(e){}},
+  async keys(){try{const r=await plug('Filesystem').readdir({path:'receipts',directory:'DATA'});return(r.files||[]).map(f=>String(f.name||f).replace(/\.txt$/,''))}catch(e){return[]}},
+  async clear(){for(const k of await this.keys())await this.del(k)}
+};
+const hasPhotoStore=()=>useFS()||!!window.indexedDB;
+const DB={
+  put:(i,v)=>useFS()?FS.put(i,v):IDB.put(i,v),
+  get:i=>useFS()?FS.get(i):IDB.get(i),
+  del:i=>useFS()?FS.del(i):IDB.del(i),
+  clear:()=>useFS()?FS.clear():IDB.clear(),
+  keys:()=>useFS()?FS.keys():IDB.keys()
 };
 async function shrink(file){
   let bmp;
@@ -300,7 +330,7 @@ function abnCheck(o){
 const agoText=d=>{const n=daysBetween(d,today());return n<=0?'today':n===1?'yesterday':n+' days ago'};
 const backupLine=()=>S.lastBackup?'Last backup: '+fmtDate(S.lastBackup)+' ('+agoText(S.lastBackup)+')':'You have not saved a backup yet';
 async function makeBackup(){
-  const photos={},keys=window.indexedDB?await DB.keys().catch(()=>[]):[],used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);
+  const photos={},keys=hasPhotoStore()?await DB.keys().catch(()=>[]):[],used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);
   for(const k of keys){if(used.has(k)){try{photos[k]=await DB.get(k)}catch(e){}}}
   return JSON.stringify({app:'easybiz',version:1,created:new Date().toISOString(),data:S,photos});
 }
@@ -817,7 +847,20 @@ function render(){
   const key=JSON.stringify(R);if(key!==lastRendered)window.scrollTo(0,0);lastRendered=key;
   const sh=document.querySelector('.modal .sheet');if(sh){const f=sh.querySelector('button,a[href],input,textarea');if(f)f.focus({preventScroll:true})}
 }
-function go(v,extra){R={view:v,...extra};const st=JSON.stringify(R);if(st!==lastSt){try{history.pushState(R,'')}catch(e){}lastSt=st}render()}
+/* History: leaving a form drops it, so Back never returns to a form that was already saved */
+const FORMS=new Set(['exp','shift','tsedit','leaveadd','licadd','wages','itemadd','move','suppadd','invedit','custedit','biz','wiz']);
+let navStack=[],pendingR=null;
+function go(v,extra){
+  const prev=R;R={view:v,...extra};const st=JSON.stringify(R);
+  if(st!==lastSt){
+    const below=navStack.length>=2?JSON.parse(navStack[navStack.length-2]):null,leaving=FORMS.has(prev.view)&&!FORMS.has(v);
+    if(leaving&&below&&below.view===v){pendingR=R;navStack.pop();history.back()}
+    else if(leaving){try{history.replaceState(R,'')}catch(e){}navStack[navStack.length-1]=st}
+    else{try{history.pushState(R,'')}catch(e){}navStack.push(st)}
+    lastSt=st;
+  }
+  render();
+}
 function showToast(html,ms){const e=document.getElementById('toast');e.innerHTML=html;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)}
 function toast(t){showToast(esc(t),2600)}
 /* Undo: a snapshot of the data is kept for 8 seconds after anything that deletes or changes records */
@@ -835,17 +878,22 @@ const A={
   demo:()=>{seed();go('today');toast('Sample data loaded')},
   demostaff:()=>{seedStaff();go('today');toast('Sample data loaded')},
   hidestart:()=>{S.hideStart=true;save();render()},
-  startown:()=>{localStorage.removeItem(KEY);DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
+  startown:()=>{Store.remove();DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
   askreset:()=>{M={reset:true};render()},
-  doreset:()=>{localStorage.removeItem(KEY);DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
+  doreset:()=>{Store.remove();DB.clear().catch(()=>{});S=null;M=null;go('welcome')},
   bgst:e=>{BZ.gst=e.v==='1';BZ.err=null;render()},
   savebiz:()=>{
     if(!BZ.name.trim())return BZ.err='Please enter your business name.',render();
     const ae=abnCheck(BZ);if(ae)return BZ.err=ae,render();
     const before=snapS();Object.assign(S.profile,{name:BZ.name.trim(),abn:abnFmt(BZ.abn),gst:BZ.gst,pay:BZ.pay.trim()});save();showUndo('Business details saved',before);go('more')},
   backup:async()=>{
-    const json=await makeBackup(),name='easybiz-backup-'+today()+'.json',file=new File([json],name,{type:'application/json'});
+    const json=await makeBackup(),name='easybiz-backup-'+today()+'.json';
     const mark=()=>{S.lastBackup=today();save();toast('Backup saved');if(R.view==='backup'||R.view==='more'||R.view==='today')render()};
+    if(useFS()&&plug('Share')){
+      try{const w=await plug('Filesystem').writeFile({path:name,data:json,directory:'CACHE',encoding:'utf8'});await plug('Share').share({title:'EasyBiz backup',dialogTitle:'Save your backup',url:w.uri});mark();return}
+      catch(e){if(/cancel|dismiss/i.test(String(e&&(e.message||e))))return;toast('Sorry, the backup could not be shared. Please try again.');return}
+    }
+    const file=new File([json],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'EasyBiz backup'});mark();return}catch(e){if(e&&e.name==='AbortError')return}}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);mark()},
   dorestore:async()=>{
@@ -1096,7 +1144,11 @@ document.addEventListener('input',ev=>{
 });
 window.addEventListener('popstate',ev=>{
   if(M){M=null;try{history.pushState(R,'')}catch(e){}render();return}
-  const st=ev.state;if(st&&st.view){R=st;lastSt=JSON.stringify(R);render()}
+  const st=ev.state;if(st&&st.view){
+    if(pendingR){R=pendingR;pendingR=null;try{history.replaceState(R,'')}catch(e){}navStack[navStack.length-1]=JSON.stringify(R)}
+    else{R=st;const k=JSON.stringify(R),i=navStack.lastIndexOf(k);if(i>=0)navStack.length=i+1;else navStack.push(k)}
+    lastSt=JSON.stringify(R);render()
+  }
 });
 document.addEventListener('keydown',ev=>{
   if(!M)return;
@@ -1120,11 +1172,15 @@ document.addEventListener('change',async ev=>{
   try{tgt.photo=await shrink(f);tgt.err=null}catch(err){tgt.err='Sorry, we could not read that photo. Please try another.'}
   render();
 });
-try{history.replaceState(R,'')}catch(e){}
-lastSt=JSON.stringify(R);
-try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-if(S&&window.indexedDB)DB.keys().then(keys=>{const used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);keys.forEach(k=>{if(!used.has(k))DB.del(k).catch(()=>{})})}).catch(()=>{});
-render();
+async function boot(){
+  if(NATIVE){try{S=await Store.load()}catch(e){S=null}normalize();R={view:S?'today':'welcome'}}
+  try{history.replaceState(R,'')}catch(e){}
+  lastSt=JSON.stringify(R);navStack=[lastSt];
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  if(S&&hasPhotoStore())DB.keys().then(keys=>{const used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);keys.forEach(k=>{if(!used.has(k))DB.del(k).catch(()=>{})})}).catch(()=>{});
+  render();
+}
+boot();
 </script>
 </body>
 </html>
