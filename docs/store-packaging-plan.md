@@ -127,7 +127,7 @@ Check each one on both Android and iPhone, and write down what breaks:
 16. Android: the reminder shows a sensible small icon in the status bar (the project has not set a dedicated notification icon yet), and battery saver does not delay reminders by hours.
 17. iPhone: with many licences and invoices, the soonest reminders are the ones that fire (the app schedules at most 60, and tops up whenever it opens).
 18. Create an invoice and send it by email: the share sheet opens with a PDF named like `Invoice-1001-Business-Name.pdf` and the message. The PDF opens in the mail app and looks right (title, ABN, amounts, how to pay).
-19. Do the same by text message on both phones. Then use "Send again" and "Open or save PDF" and check Save to Files or Drive works. Close the share sheet without choosing anything: the invoice must not be marked as shared.
+19. Do the same by text message on both phones. Then use "Send again" and "Open or save PDF" and check Save to Files or Drive works. Close the share sheet without choosing anything: the invoice must not be marked as shared. If Android marks it as shared anyway, record that here, change the wording from "shared" to something the app can stand behind, and tell the tester to use Undo.
 20. Android: the share sheet shows the PDF, not just the text, and the receiving app (Gmail, Messages, WhatsApp) can read it. If an app cannot read the file, check the FileProvider paths first.
 
 ## Risks

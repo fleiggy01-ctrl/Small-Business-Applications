@@ -59,7 +59,7 @@ Start at the welcome screen on a fresh browser.
 | ID | What you read aloud | Success check | Expected taps | Aim for |
 |---|---|---|---|---|
 | A1 | "Imagine you are a plumber with a small business called **Test Plumbing**. Open the app and get it ready for you to use." | Reaches the Today screen showing "Test Plumbing". | 2 (3 if they also answer the GST question) | 1 min |
-| A2 | "You fixed a leaking tap for **Sam Lee**, mobile 0412 345 678. The price is **$180 plus GST**. Send Sam the bill." | An invoice exists for Sam Lee with a total of **$198.00**, and the screen says the invoice is shared (or, on a computer, that the PDF was saved and the email should be attached). | 4 | 2 min |
+| A2 | "You fixed a leaking tap for **Sam Lee**, mobile 0412 345 678. The price is **$180 plus GST**. Send Sam the bill." | An invoice exists for Sam Lee with a total of **$198.00**, and the screen says the invoice is shared (or, on a computer, "PDF saved, not sent yet" with an "I sent it" button, because the app cannot send from a computer). | 4 | 2 min |
 | A3 | "Today you bought **$45** of pipe fittings and you have the receipt. Make sure it is counted in your records, and keep a picture of the receipt." | An expense of $45.00 with a photo attached. | 4 | 2 min |
 
 **Before the next task:** reset the app for the tester. Open Settings, tap "Delete everything and start again", then "Delete everything", then on the welcome screen tap "Sample data: just me". Say: "I am loading some pretend records, so imagine it is a few weeks later."
@@ -175,7 +175,7 @@ Also keep a running list of "things they expected that are not there". Rank them
 
 ## Known limits to tell testers if they ask
 
-- The app does not send, charge or pay anything. It makes the invoice PDF and the message and opens your share sheet (or, on a computer, downloads the PDF and opens your email app). You press send yourself. A share that finishes does not prove the customer got it, and on a computer the app counts an invoice as sent once the PDF has downloaded and the email app has been asked to open.
+- The app does not send, charge or pay anything. It makes the invoice PDF and the message and opens your share sheet (or, on a computer, downloads the PDF and opens your email app). You press send yourself. A share that finishes does not prove the customer got it, and on a computer the app does not count the invoice as sent until you tap "I sent it".
 - Reminders (Settings > Reminders) only work in the phone app, not in a web browser. In the browser the screen shows what would be sent.
 - Records stay on the tester's own phone. Clearing the browser, or a week of not using it on some iPhones, can remove them.
 - Sample data is dated around today, so some dates will look the same as the day you test.

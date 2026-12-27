@@ -37,9 +37,11 @@ Settings > Reminders lists what the phone app will remind you about: licences an
 
 ## What PDF invoices do and do not do
 - The PDF is built in `index.html` (a plain PDF 1.4 file with the built-in Helvetica font, one or more A4 pages). Nothing is uploaded and there are no accounts.
-- On the phone app the PDF is written to the cache folder and passed to the share sheet. In a browser that can share files, the browser share sheet opens. On a computer, or any browser that cannot share files, the PDF downloads and, for "By email", the email app opens with the message in it. You must attach the downloaded PDF yourself.
+- On the phone app the PDF is written to the cache folder and passed to the share sheet. In a browser that can share files, the browser share sheet opens. On a computer, or any browser that cannot share files, the PDF downloads and, for "By email", the email app opens with the message in it. You must attach the downloaded PDF yourself. If the browser's share sheet fails for any reason other than you closing it, nothing is recorded and the app says the invoice could not be shared.
 - A share sheet that closes normally does not prove the customer got anything. Apps cannot see that. The invoice is marked "shared", never "delivered", and the screen says to check with the customer if unsure.
-- On the computer fallback, the app counts the invoice as sent once the PDF has downloaded and the email app has been asked to open. It cannot tell whether you attached the PDF or pressed send.
+- On the computer fallback, the app does not count the invoice as sent. The screen says "PDF saved, not sent yet" and shows an "I sent it" button. The invoice is marked sent (or the resend or reminder is noted) only when you tap that button, because the app cannot tell whether you attached the PDF or pressed send.
+- On the phone app, closing the share sheet records nothing where the phone reports it. Android may report a closed sheet the same as a finished one, so it is a device check (see the store packaging plan). If it does, use Undo or remove the entry.
+- The customer's ABN or address typed on a new invoice is remembered for that customer. Clearing the box on a later invoice forgets it.
 - Closing the share sheet with no choice, or a sharing error, records nothing, and the invoice stays saved to send later.
 - Characters outside the PDF's basic Western alphabet (emoji, some non-Latin scripts) print as `?` in the PDF. The on-screen invoice is unchanged.
 - Hosted invoice links (a web page the customer can open) are not built. The `invoiceLink(i)` function returns an empty string for now. When a hosted link exists it will return the address and every message will include it.
