@@ -762,7 +762,7 @@ async function sendPdf(no,method,kind){
   if(kind==='remind'){i.reminders.push(today());label='Reminder shared '+sentHow(method)+'.'}
   else if(!i.sentOn){i.sentOn=today();label='Invoice #'+no+' shared '+sentHow(method)+'.'}
   else{i.sent.push({at:today(),method});label='Sent again '+sentHow(method)+'. Noted on the invoice.'}
-  SM=r.k==='fallback'?{no,t:r.note}:null;
+  SM=r.k==='fallback'?{no,t:r.note,fb:1}:null;
   save();render();
   showUndo(r.k==='fallback'&&!(R.view==='sent'&&R.id===no)?r.note:label,before);
 }
@@ -858,7 +858,7 @@ function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.ab
 
 function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),save=R.how==='save',n=esc(c.name),sent=!save&&!!i.sentOn,
   head=sent?'Invoice #'+i.no+' shared with '+n:'Invoice #'+i.no+' is saved',
-  lead=save?'Nothing has been sent to '+n+'.':sent?'The PDF went to your share sheet. We cannot see if '+n+' got it, so check with them if you are unsure.':'Not sent yet. You can send the PDF to '+n+' now or any time later.',
+  lead=save?'Nothing has been sent to '+n+'.':sent?(SM&&SM.no===i.no&&SM.fb?'The PDF was saved to your Downloads. Attach it to your email or message. We cannot see if '+n+' got it, so check with them if you are unsure.':'The PDF went to your share sheet. We cannot see if '+n+' got it, so check with them if you are unsure.'):'Not sent yet. You can send the PDF to '+n+' now or any time later.',
   note=SM&&SM.no===i.no?`<div class="banner" role="status" style="text-align:left">${esc(SM.t)}</div>`:'';
   return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>${head}</h2><p class="mute" style="margin-bottom:6px">${lead}</p>${note}<p class="mute" style="margin-top:0">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
 ${save?'':`<div class="stack" style="margin-top:8px"><button class="btn" data-a="again" data-id="${i.no}">${sent?'Send again':'Send the PDF'}</button></div><div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message for ${n}:</p><textarea id="inv-msg" aria-label="Message for ${n}" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button></div></div>`}
