@@ -175,7 +175,7 @@ function normalize(){
   S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});
   {const seen={};S.links=(Array.isArray(S.links)?S.links:[]).map(l=>{if(!l||typeof l!=='object'||!socialDef(l.k))return null;const url=linkCheckUrl(l.url);if(!url)return null;
     const id=l.k==='other'?String(l.id||''):l.k;return{id,k:l.k,label:String(l.label||'').slice(0,30),v:String(l.v||'').slice(0,300),url}}).filter(l=>{if(!l||seen[l.id]||(l.k==='other'&&!/^o[1-3]$/.test(l.id)))return false;seen[l.id]=1;return true});S.linksInMsg=!!S.linksInMsg}
-  S.invoices.forEach(i=>{if(typeof i.buyer!=='string')i.buyer='';if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst}});
+  S.invoices.forEach(i=>{if(typeof i.buyer!=='string')i.buyer='';if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst};i.sent=Array.isArray(i.sent)?i.sent.filter(e=>e&&typeof e.at==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.at)).map(e=>({at:e.at,method:e.method==='text'?'text':'email'})):[]});
 }
 normalize();
 let R={view:S?'today':'welcome'};   // current screen
@@ -725,6 +725,58 @@ function invoicePdfName(i){
   const nm=String((i.biz||S.profile).name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40).replace(/-+$/,'');
   return 'Invoice-'+i.no+(nm?'-'+nm:'')+'.pdf';
 }
+/* Sharing the PDF. Nothing is uploaded: the PDF goes to the phone's share sheet (app), the browser share sheet (web), or is downloaded (desktop). */
+let SM=null; // message shown on the sent screen after a share attempt: {no,t}
+const b64=u=>{let s='';for(let k=0;k<u.length;k+=8192)s+=String.fromCharCode.apply(null,u.subarray(k,k+8192));return btoa(s)};
+const sentHow=m=>m==='text'?'by text message':'by email';
+function downloadFile(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+/* Returns {k:'shared'|'cancel'|'error'|'fallback', note}. Call it straight from a tap, with nothing awaited first, so the browser allows the share sheet. */
+async function shareInvoicePdf(i,method,remind){
+  const u=invoicePdf(i),name=invoicePdfName(i),c=cust(i.cust)||{contact:''},nm=(i.biz||S.profile).name,
+    subject=(remind?'Reminder: invoice #':'Invoice #')+i.no+' from '+nm,text=remind?remindMsg(i):invMsg(i);
+  if(useFS()&&plug('Share')){
+    try{const w=await plug('Filesystem').writeFile({path:name,data:b64(u),directory:'CACHE'});await plug('Share').share({title:subject,text,url:w.uri,dialogTitle:'Send invoice'});return{k:'shared'}}
+    catch(e){return/cancel|dismiss/i.test(String(e&&(e.message||e)))?{k:'cancel'}:{k:'error'}}
+  }
+  const file=new File([u],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:subject,text});return{k:'shared'}}
+    catch(e){if(e&&e.name==='AbortError')return{k:'cancel'}}
+  }
+  downloadFile(file);
+  if(method==='email'){
+    const to=/^\S+@\S+$/.test((c.contact||'').trim())?encodeURIComponent(c.contact.trim()):'',a=document.createElement('a');
+    a.href='mailto:'+to+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(text);document.body.appendChild(a);a.click();a.remove();
+    return{k:'fallback',note:'The PDF "'+name+'" was saved to your Downloads. Your email app should open. Attach that PDF to the email before you send it. If nothing opens, copy the message below.'};
+  }
+  return{k:'fallback',note:'The PDF "'+name+'" was saved to your Downloads. Copy the message below, then attach the PDF when you send it.'};
+}
+/* Share, then record it only if it went through. kind: 'send' (first send or send again) or 'remind' */
+async function sendPdf(no,method,kind){
+  const i0=S.invoices.find(x=>x.no===no);if(!i0)return;
+  const before=snapS(),r=await shareInvoicePdf(i0,method,kind==='remind'),i=S.invoices.find(x=>x.no===no);if(!i)return;
+  const say=t=>{SM={no,t};if(R.view==='sent'&&R.id===no)render();else showToast(esc(t),9000)};
+  if(r.k==='cancel')return say('Not sent. Your invoice is saved. You can send it any time.');
+  if(r.k==='error')return say('Sorry, the invoice could not be shared. Your invoice is saved. Please try again.');
+  let label;
+  if(kind==='remind'){i.reminders.push(today());label='Reminder shared '+sentHow(method)+'.'}
+  else if(!i.sentOn){i.sentOn=today();label='Invoice #'+no+' shared '+sentHow(method)+'.'}
+  else{i.sent.push({at:today(),method});label='Sent again '+sentHow(method)+'. Noted on the invoice.'}
+  SM=r.k==='fallback'?{no,t:r.note}:null;
+  save();render();
+  showUndo(r.k==='fallback'&&!(R.view==='sent'&&R.id===no)?r.note:label,before);
+}
+async function openPdf(i){
+  const u=invoicePdf(i),name=invoicePdfName(i);
+  if(useFS()&&plug('Share')){
+    try{const w=await plug('Filesystem').writeFile({path:name,data:b64(u),directory:'CACHE'});await plug('Share').share({title:name,dialogTitle:'Open or save PDF',url:w.uri})}
+    catch(e){if(!/cancel|dismiss/i.test(String(e&&(e.message||e))))toast('Sorry, the PDF could not be opened. Please try again.')}
+    return;
+  }
+  const file=new File([u],name,{type:'application/pdf'}),url=URL.createObjectURL(file),w=window.open(url,'_blank');
+  if(!w)downloadFile(file);
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 function doc(i){
   const c=cust(i.cust),p=i.biz||S.profile,t=calc(i.amt,i.mode),title=p.gst?REGION.taxInvoiceTitle:REGION.plainInvoiceTitle;
   return`<div class="doc"><h4>${title}</h4><div><b>${esc(p.name)}</b>${p.abn?`<br>${REGION.idLabel} ${esc(p.abn)}`:''}</div>
@@ -738,9 +790,9 @@ ${payBlock(i,p)}</div>`;
 function vInv(){
   const i=S.invoices.find(x=>x.no===R.id);if(!i)return vOwed();
   const s=status(i);
-  return wrap(topbar('Invoice #'+i.no,'owed'),`<div class="row" style="margin-bottom:12px"><span class="pill ${s.k}">${s.label}</span>${i.reminders.length?`<span class="mute">Reminded ${reminded(i)}</span>`:''}</div>${doc(i)}
+  return wrap(topbar('Invoice #'+i.no,'owed'),`<div class="row" style="margin-bottom:12px"><span class="pill ${s.k}">${s.label}</span>${i.reminders.length?`<span class="mute">Reminded ${reminded(i)}</span>`:''}</div>${doc(i)}${i.sent.length?`<div style="margin-top:14px"><h3 style="margin:0 0 6px">Sent again</h3>${i.sent.map((e,k)=>`<div class="row" style="justify-content:space-between;gap:8px;min-height:44px"><span>Sent again ${fmtDate(e.at)} ${sentHow(e.method)}</span><button class="btn small alt" style="width:auto;min-height:44px" data-a="rmsent" data-id="${i.no}" data-k="${k}" aria-label="Remove entry for ${fmtDate(e.at)}">Remove</button></div>`).join('')}</div>`:''}
 <div class="stack" style="margin-top:16px">${i.paidOn?`<p class="mute" style="margin:0">Paid on ${fmtDate(i.paidOn)}.</p><button class="btn alt" data-a="askunpaid" data-id="${i.no}">Mark as not paid</button>`:`<button class="btn" data-a="remind" data-id="${i.no}">Send a reminder</button><button class="btn alt" data-a="paid" data-id="${i.no}">Mark as paid</button>`}
-<button class="btn alt" data-a="editinv" data-id="${i.no}">Edit invoice</button><button class="btn alt" data-a="askdelinv" data-id="${i.no}" style="border-color:var(--red);color:var(--red)">Delete invoice</button></div>`);
+<button class="btn alt" data-a="again" data-id="${i.no}">Send again</button><button class="btn alt" data-a="openpdf" data-id="${i.no}">Open or save PDF</button><button class="btn alt" data-a="editinv" data-id="${i.no}">Edit invoice</button><button class="btn alt" data-a="askdelinv" data-id="${i.no}" style="border-color:var(--red);color:var(--red)">Delete invoice</button></div>`);
 }
 function vInvEdit(){
   const i=S.invoices.find(x=>x.no===IE.no);if(!i)return vOwed();
@@ -802,14 +854,18 @@ ${D.err?`<p class="err">${esc(D.err)}</p>`:''}<div style="margin-top:20px"><butt
   return head+`<main>${steps}<h2>Check your invoice</h2>${S.profile.gst&&!abnDigits(S.profile.abn)?`<div class="banner">A tax invoice needs your ${REGION.idLabel}. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="nav" data-v="biz">Add it in Settings</button> then press Back to return here.</div>`:''}${S.profile.gst?buyerBox(inv):''}<div id="docp">${doc(inv)}</div><h3>How will you send it to ${esc(c.name)}?</h3><div class="stack">
 <button class="btn" data-a="send" data-m="text">${ic('chat',20)} By text message</button><button class="btn alt" data-a="send" data-m="email">${ic('mail',20)} By email</button><button class="btn alt" data-a="send" data-m="save">Save without sending</button></div></main>`;
 }
-function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst},cust:D.cust,desc:D.desc.trim(),mode:S.profile.gst?D.mode:'none',amt:parseCents(D.amt),issued:today(),due:addDays(today(),D.days),buyer:(D.buyer||'').trim().slice(0,200),reminders:[]}}
+function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst},cust:D.cust,desc:D.desc.trim(),mode:S.profile.gst?D.mode:'none',amt:parseCents(D.amt),issued:today(),due:addDays(today(),D.days),buyer:(D.buyer||'').trim().slice(0,200),reminders:[],sent:[]}}
 
-function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),save=R.how==='save',n=esc(c.name),
-  head=save?'Invoice #'+i.no+' is saved':'Invoice #'+i.no+' is ready to send to '+n,
-  lead=save?'Nothing has been sent to '+n+'.':'TidyMyBiz does not send it for you. Copy the message below, then send it from your '+(R.how==='email'?'email app':'messages app')+'.';
-  return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>${head}</h2><p class="mute" style="margin-bottom:6px">${lead}</p><p class="mute" style="margin-top:0">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
-${save?'':`<div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message for ${n}:</p><textarea id="inv-msg" aria-label="Message for ${n}" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn" data-a="copymsg">Copy message</button>${navigator.share?'<button class="btn alt" data-a="sharemsg">Share…</button>':''}</div></div>`}
+function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),save=R.how==='save',n=esc(c.name),sent=!save&&!!i.sentOn,
+  head=sent?'Invoice #'+i.no+' shared with '+n:'Invoice #'+i.no+' is saved',
+  lead=save?'Nothing has been sent to '+n+'.':sent?'The PDF went to your share sheet. We cannot see if '+n+' got it, so check with them if you are unsure.':'Not sent yet. You can send the PDF to '+n+' now or any time later.',
+  note=SM&&SM.no===i.no?`<div class="banner" role="status" style="text-align:left">${esc(SM.t)}</div>`:'';
+  return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>${head}</h2><p class="mute" style="margin-bottom:6px">${lead}</p>${note}<p class="mute" style="margin-top:0">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
+${save?'':`<div class="stack" style="margin-top:8px"><button class="btn" data-a="again" data-id="${i.no}">${sent?'Send again':'Send the PDF'}</button></div><div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message for ${n}:</p><textarea id="inv-msg" aria-label="Message for ${n}" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button></div></div>`}
 <div class="stack" style="margin-top:20px"><button class="btn${save?'':' alt'}" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div></div>`);}
+function vAgainModal(){const i=S.invoices.find(x=>x.no===M.again);if(!i){return''}const c=cust(i.cust),first=!i.sentOn;
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="${first?'Send invoice':'Send invoice again'}"><div class="sheet"><h2>${first?'Send':'Send again'} invoice #${i.no}</h2><p class="mute">${first?'':"Customer can't find it? "}We make the same PDF again from the saved invoice. Pick how to send it to ${esc(c.name)}.</p>
+<div class="stack"><button class="btn" data-a="doagain" data-id="${i.no}" data-m="email">${ic('mail',20)} By email</button><button class="btn" data-a="doagain" data-id="${i.no}" data-m="text">${ic('chat',20)} By text message</button><button class="btn alt" data-a="againcopy" data-id="${i.no}">Copy message only</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 const CATS=['Supplies','Vehicle and fuel','Tools and equipment','Phone and internet','Insurance','Wages','Super','Other'];
 function vMoney(){
@@ -1165,10 +1221,10 @@ function vDelItemModal(){const i=S.items.find(x=>x.id===M.delitem);if(!i)return'
 function remindMsg(i){const c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
   return `Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${payMsgPart(i)}${linkPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`}
 function copyText(t){return(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>true,()=>{try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return !!ok}catch(e){return false}})}
-function vModal(){if(!M)return'';if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
+function vModal(){if(!M)return'';if(M.again)return vAgainModal();if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
   const msg=remindMsg(i);
-  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Remind customer"><div class="sheet"><h2>Remind ${esc(c.name)}</h2><p class="mute">Copy this message, then send it to ${esc(c.contact)} yourself.</p>
-<div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20):ic('chat',20)} Copy message</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Remind customer"><div class="sheet"><h2>Remind ${esc(c.name)}</h2><p class="mute">Copy this message and send it to ${esc(c.contact)} yourself, or send it with the invoice PDF attached.</p>
+<div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20):ic('chat',20)} Copy message</button><button class="btn alt" data-a="remindpdf" data-id="${i.no}">Send with the PDF attached</button><button class="btn alt" data-a="again" data-id="${i.no}">Customer can't find it? Send the invoice again</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
 const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,linkedit:()=>LK,invedit:()=>IE,custedit:()=>CU};
@@ -1282,7 +1338,13 @@ const A={
     if(!parseCents(D.amt))return D.err='Please enter an amount, like 250 or 250.50.',render();
     if(D.buyer===undefined)D.buyer=(cust(D.cust)||{}).abn||'';
     D.step=3;D.err=null;render()},
-  send:e=>{const i=draftInv();if(e.m==='email'||e.m==='text')i.sentOn=today();S.invoices.push(i);S.nextNo++;if(i.buyer){const cu=cust(i.cust);if(cu)cu.abn=i.buyer}save();go('sent',{id:i.no,how:e.m})},
+  send:e=>{const i=draftInv();S.invoices.push(i);S.nextNo++;if(i.buyer){const cu=cust(i.cust);if(cu)cu.abn=i.buyer}save();SM=null;go('sent',{id:i.no,how:e.m});if(e.m==='email'||e.m==='text')sendPdf(i.no,e.m,'send')},
+  again:e=>{M={again:+e.id};render()},
+  doagain:e=>{M=null;render();sendPdf(+e.id,e.m,'send')},
+  remindpdf:e=>{const i=S.invoices.find(x=>x.no===+e.id);M=null;render();sendPdf(i.no,/@/.test(cust(i.cust).contact)?'email':'text','remind')},
+  againcopy:async e=>{const i=S.invoices.find(x=>x.no===+e.id);M=null;render();toast(await copyText(invMsg(i))?'Message copied. Paste it into a message to '+cust(i.cust).name+'.':'Sorry, the message could not be copied.')},
+  openpdf:e=>{openPdf(S.invoices.find(x=>x.no===+e.id))},
+  rmsent:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.sent.splice(+e.k,1);save();render();showUndo('Entry removed',before)},
   open:e=>go('inv',{id:+e.id}),
   paid:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.paidOn=today();save();showUndo('Marked as paid',before);go(R.view==='inv'?'inv':R.view,R.view==='inv'?{id:i.no}:{})},
   askunpaid:e=>{M={unpaid:+e.id};render()},
@@ -1456,7 +1518,6 @@ const A={
   tsadd:()=>{if(!S.staff.length)return A.nav({v:'people'});SH={staff:S.staff.length===1?S.staff[0].id:null,date:today(),start:'09:00',end:'17:00',brk:30,err:null,worked:true};go('shift',{week:R.week})},
   tsshare:()=>{M={share:true,text:tsText(R.week||weekStart(today()))};render()},
   copymsg:()=>{const t=document.getElementById('inv-msg');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t.value).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
-  sharemsg:()=>{const t=document.getElementById('inv-msg');navigator.share({title:'Invoice',text:t.value}).catch(()=>{})},
   copytext:()=>{const t=document.getElementById('share-t');t.select();const done=()=>toast('Copied');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(M.text).then(done,()=>{document.execCommand('copy');done()}):(document.execCommand('copy'),done()))},
   sharetext:()=>{navigator.share({title:'Timesheet summary',text:M.text}).catch(()=>{})},
   newleave:e=>{const t=today();LV={staff:e&&e.id||null,type:'Annual leave',from:t,to:t,hours:'',edited:false,err:null};LV.hours=autoHours();go('leaveadd',{week:R.week})},
