@@ -1,6 +1,6 @@
 # Helping us test a new app for small businesses
 
-Thank you for giving us about 25 minutes.
+Thank you for giving us about 30 minutes.
 
 ## What this is
 We are building a simple app to help small businesses send invoices, keep track of expenses, and (if you have staff) roster people, record hours and leave, and keep an eye on stock and licences. It is made for people who do not want to learn accounting software.
@@ -19,7 +19,7 @@ You will try an early version. **We are testing the app, not you.** Nothing you 
 
 ## About your information
 - **Please do not type in real customers, staff or numbers.** Use pretend names. We will give you the details to use.
-- The app does not send anything for you: no texts, emails or payments. When it says a message is ready, you copy it and send it yourself.
+- The app does not send anything itself: no texts, emails or payments. When you send an invoice, it makes a PDF and opens your phone's share sheet (on a computer it downloads the PDF and opens your email app), and you press send yourself. Please do not send to a real person.
 - The pretend records stay only on your phone. You can delete them at the end, and we will show you how.
 - We would like to record the screen and your voice so we do not miss anything. You can say no, and the session will go ahead anyway. Recordings are kept only for working out what to improve, and are deleted afterwards.
 

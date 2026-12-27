@@ -42,6 +42,8 @@ Capacitor's own documentation says browser storage in the app (local storage, an
 
 Limits to remember:
 - The share sheet cannot tell the app whether the person actually saved the file, so "last backup" means "the share sheet was opened". Say so in the wording if testers misread it.
+- Invoice PDFs use the same route as backups: the PDF is written to the cache folder (base64, no encoding) and its file URI is passed to the Share plugin. No permission, FileProvider or Info.plist change is needed for this. Checked 27 Dec 2026: `@capacitor/share` ^9.0.3 and `@capacitor/filesystem` ^9.0.0 are already in `app/package.json`, and Capacitor's Share page says apps can share files from the cache folder by default (only other Android folders need an entry in `android/app/src/main/res/xml/file_paths.xml`). `app/scripts/patch-native.mjs` is unchanged because it only adds camera and photo wording and removes the exact-alarm permission. Do not move PDFs to the Documents folder: that would need extra Android and iOS settings. The Android `file_paths.xml` itself was not inspected, because the Android project is generated on a developer machine (`npx cap add android`) and is not in this repository. Confirm on a real phone (checklist items 18 to 20).
+- A share sheet that closes normally does not prove the invoice was delivered, or even that the person pressed send. The app says "shared", never "delivered".
 - The phone's own backup (iCloud, Google) may or may not include this data. Check on a device, and do not rely on it. The backup file stays the safety net.
 
 ## Reminder defaults I chose (change if you disagree)
@@ -124,6 +126,9 @@ Check each one on both Android and iPhone, and write down what breaks:
 15. Refuse notification permission: Settings > Reminders should say they are blocked and explain how to allow them.
 16. Android: the reminder shows a sensible small icon in the status bar (the project has not set a dedicated notification icon yet), and battery saver does not delay reminders by hours.
 17. iPhone: with many licences and invoices, the soonest reminders are the ones that fire (the app schedules at most 60, and tops up whenever it opens).
+18. Create an invoice and send it by email: the share sheet opens with a PDF named like `Invoice-1001-Business-Name.pdf` and the message. The PDF opens in the mail app and looks right (title, ABN, amounts, how to pay).
+19. Do the same by text message on both phones. Then use "Send again" and "Open or save PDF" and check Save to Files or Drive works. Close the share sheet without choosing anything: the invoice must not be marked as shared.
+20. Android: the share sheet shows the PDF, not just the text, and the receiving app (Gmail, Messages, WhatsApp) can read it. If an app cannot read the file, check the FileProvider paths first.
 
 ## Risks
 
@@ -144,4 +149,5 @@ Check each one on both Android and iPhone, and write down what breaks:
 - Capacitor 9 update guide: https://capacitorjs.com/docs/updating/9-0
 - Capacitor storage guide (browser storage is temporary): https://capacitorjs.com/docs/guides/storage
 - Capacitor Share plugin (files must be in the cache folder): https://capacitorjs.com/docs/apis/share
+- Capacitor Filesystem plugin (Documents folder and storage limits): https://capacitorjs.com/docs/apis/filesystem
 - Apple review guidelines 4.2 and 5.1.1(v), fees, D-U-N-S and commission figures: summarised from developer guides and Apple's published guidelines. Confirm on Apple's and Google's own pages before relying on them.

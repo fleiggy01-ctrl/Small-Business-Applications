@@ -1,6 +1,6 @@
 # Tester script: TidyMyBiz prototype
 
-For the person running a session. Each session is one owner, about 25 minutes, one facilitator.
+For the person running a session. Each session is one owner, about 30 minutes, one facilitator.
 The tester opens the prototype from a link you give them: **[the link your facilitator gives you]**. Put the real link here before the session, and check that it opens the current build.
 
 The aim is not to show the app off. It is to watch where a real owner hesitates, so we can fix those places. Staying quiet is the most useful thing you can do.
@@ -31,7 +31,7 @@ Files that go with this guide:
 >
 > I will give you a few small jobs, one at a time, like things you might do in your business. Please say out loud what you are looking at and what you are thinking. I will not be able to help much, because I need to see what happens when I am not there.
 >
-> The app does not send anything for you: no texts, emails or payments. When it says a message is ready, it only means the words are ready to copy. Please use pretend names. You can stop any time.
+> The app does not send anything itself: no texts, emails or payments. When you choose to send an invoice, it makes a PDF and opens your phone's share sheet, and you pick the app and press send. Please use pretend names, and do not send to a real person. You can stop any time.
 
 Then ask, before starting:
 1. What do you do, and how big is the business?
@@ -52,14 +52,14 @@ Then ask, before starting:
 
 If a tester finishes in a way you did not expect but reaches the right result, that is a pass. Note the route, because it may be better than ours.
 
-## Track A: sole trader (about 20 minutes)
+## Track A: sole trader (about 25 minutes)
 
 Start at the welcome screen on a fresh browser.
 
 | ID | What you read aloud | Success check | Expected taps | Aim for |
 |---|---|---|---|---|
 | A1 | "Imagine you are a plumber with a small business called **Test Plumbing**. Open the app and get it ready for you to use." | Reaches the Today screen showing "Test Plumbing". | 2 (3 if they also answer the GST question) | 1 min |
-| A2 | "You fixed a leaking tap for **Sam Lee**, mobile 0412 345 678. The price is **$180 plus GST**. Send Sam the bill." | An invoice exists for Sam Lee with a total of **$198.00**, and the screen says the invoice is ready to send. | 4 | 2 min |
+| A2 | "You fixed a leaking tap for **Sam Lee**, mobile 0412 345 678. The price is **$180 plus GST**. Send Sam the bill." | An invoice exists for Sam Lee with a total of **$198.00**, and the screen says the invoice is shared (or, on a computer, that the PDF was saved and the email should be attached). | 4 | 2 min |
 | A3 | "Today you bought **$45** of pipe fittings and you have the receipt. Make sure it is counted in your records, and keep a picture of the receipt." | An expense of $45.00 with a photo attached. | 4 | 2 min |
 
 **Before the next task:** reset the app for the tester. Open Settings, tap "Delete everything and start again", then "Delete everything", then on the welcome screen tap "Sample data: just me". Say: "I am loading some pretend records, so imagine it is a few weeks later."
@@ -74,6 +74,9 @@ Start at the welcome screen on a fresh browser.
 | A9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/testplumbing**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 3 (plus a tap into the link box) | 2 min |
 | A10 | "The app has a card asking about a customer's bill. Answer it: **Northside Strata has paid**." | The Northside Strata invoice shows as paid. Using Undo afterwards is fine. | 1 | 30 s |
 | A11 | "You want a quick way to get to your Instagram page, which is **@testplumbing**. Add it, then tap it to go there." | An Instagram button shows at the top of Settings, and tapping it opens instagram.com/testplumbing in a new tab. | 4 to add, 1 more to open it | 2 min |
+| A12 | "**Northside Strata** needs a bill for **$1,250 plus GST** for strata repairs. Their ABN is **51 824 753 556**. Send it to them by email." | A tax invoice for a total of **$1,375.00** with the ABN under Bill to, and the share sheet opens with the PDF (on a computer, the PDF downloads and the email app opens). | 4 (plus typing the ABN) | 3 min |
+| A13 | "Northside says they cannot find that email. Get the bill to them again." | The invoice shows a "Sent again" line with today's date. | 4 | 1 min |
+| A14 | "You want a PDF copy of that bill for your own files. Save it." | The PDF opens, or the share sheet offers Save to Files or Drive. | 3 | 1 min |
 
 ## Track B: business with staff (about 22 minutes)
 
@@ -116,6 +119,9 @@ These are the places we expect trouble. Do not mention them. Write down what act
 | B7 | Do they look at Today or go to Team and Licences? |
 | B8 | Do they notice Undo, or do they try to re-enter the shift? |
 | A11 | Do they find Quick links at the top of Settings? Do they type the @name or look for a link to paste? Do they understand the button now sits on Settings and Today? Do they look for a "More" tab? (There is none.) |
+| A12 | Do they notice the box for the customer's ABN or address and understand it is optional? Do they understand that the share sheet only opens the PDF in an email or text app, and that they still press send there? On a computer, do they realise they must attach the downloaded PDF? Do they think the app emailed it for them? |
+| A13 | Do they find Send again on the invoice? Do they understand that the app cannot tell whether the customer received it? |
+| A14 | Do they find Open or save PDF? Do they know where the file went? |
 | A9 / B9 | Do they find "How you get paid" inside Your business? Do they understand what to paste in the link box? Do they notice the invoice now says how to pay? |
 | A10 / B10 | Do they understand the card without help? Do they tap "Not yet" and trust that it will ask again later? |
 
@@ -169,7 +175,7 @@ Also keep a running list of "things they expected that are not there". Rank them
 
 ## Known limits to tell testers if they ask
 
-- The app does not send, charge or pay anything. It prepares messages to copy and send yourself.
+- The app does not send, charge or pay anything. It makes the invoice PDF and the message and opens your share sheet (or, on a computer, downloads the PDF and opens your email app). You press send yourself. A share that finishes does not prove the customer got it, and on a computer the app counts an invoice as sent once the PDF has downloaded and the email app has been asked to open.
 - Reminders (Settings > Reminders) only work in the phone app, not in a web browser. In the browser the screen shows what would be sent.
 - Records stay on the tester's own phone. Clearing the browser, or a week of not using it on some iPhones, can remove them.
 - Sample data is dated around today, so some dates will look the same as the day you test.
