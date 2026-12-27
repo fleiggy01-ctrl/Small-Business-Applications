@@ -1,8 +1,7 @@
 # Tester script: TidyMyBiz prototype
 
 For the person running a session. Each session is one owner, about 25 minutes, one facilitator.
-The tester sees the prototype at:
-**https://fleiggy01-ctrl.github.io/Small-Business-Applications/prototype/**
+The tester opens the prototype from a link you give them: **[the link your facilitator gives you]**. Put the real link here before the session, and check that it opens the current build.
 
 The aim is not to show the app off. It is to watch where a real owner hesitates, so we can fix those places. Staying quiet is the most useful thing you can do.
 
@@ -32,7 +31,7 @@ Files that go with this guide:
 >
 > I will give you a few small jobs, one at a time, like things you might do in your business. Please say out loud what you are looking at and what you are thinking. I will not be able to help much, because I need to see what happens when I am not there.
 >
-> Nothing is really sent: no texts, emails or payments. Please use pretend names. You can stop any time.
+> The app does not send anything for you: no texts, emails or payments. When it says a message is ready, it only means the words are ready to copy. Please use pretend names. You can stop any time.
 
 Then ask, before starting:
 1. What do you do, and how big is the business?
@@ -59,22 +58,22 @@ Start at the welcome screen on a fresh browser.
 
 | ID | What you read aloud | Success check | Expected taps | Aim for |
 |---|---|---|---|---|
-| A1 | "Imagine you are a plumber with a small business called **Test Plumbing**. Open the app and get it ready for you to use." | Reaches the Today screen showing "Test Plumbing". | 2 | 1 min |
-| A2 | "You fixed a leaking tap for **Sam Lee**, mobile 0412 345 678. The price is **$180 plus GST**. Send Sam the bill." | An invoice exists for Sam Lee with a total of **$198.00**. | 4 | 2 min |
+| A1 | "Imagine you are a plumber with a small business called **Test Plumbing**. Open the app and get it ready for you to use." | Reaches the Today screen showing "Test Plumbing". | 2 (3 if they also answer the GST question) | 1 min |
+| A2 | "You fixed a leaking tap for **Sam Lee**, mobile 0412 345 678. The price is **$180 plus GST**. Send Sam the bill." | An invoice exists for Sam Lee with a total of **$198.00**, and the screen says the invoice is ready to send. | 4 | 2 min |
 | A3 | "Today you bought **$45** of pipe fittings and you have the receipt. Make sure it is counted in your records, and keep a picture of the receipt." | An expense of $45.00 with a photo attached. | 4 | 2 min |
 
 **Before the next task:** reset the app for the tester. Open Settings, tap "Delete everything and start again", then "Delete everything", then on the welcome screen tap "Sample data: just me". Say: "I am loading some pretend records, so imagine it is a few weeks later."
 
 | ID | What you read aloud | Success check | Expected taps | Aim for |
 |---|---|---|---|---|
-| A4 | "**Dev Patel** is late paying his bill. Send him a friendly nudge." | A reminder is sent to Dev Patel (the confirmation shows). | 2 | 1 min |
+| A4 | "**Dev Patel** is late paying his bill. Send him a friendly nudge." | The reminder message for Dev Patel is copied and the confirmation shows (the app does not send it). | 2 | 1 min |
 | A5 | "**Mia's Bakery** has just paid the **$660 oven repair**. Record that." | The $660 oven repair invoice shows as paid. | 1 | 1 min |
 | A6 | "Oops. Mia has not actually paid yet, you tapped the wrong thing. Put it back how it was." | The oven repair invoice is unpaid again. Using the Undo button is a pass (1 tap). Going through the invoice is also a pass (4 taps, with an "Are you sure?" sheet). | 1 or 4 | 1 min |
 | A7 | "You charged **Northside Strata** the wrong price. The job should have been **$1,800 including GST**, not $1,980. Fix the bill." | Northside's invoice shows a total of **$1,800.00** with GST included. | 4 | 2 min |
 | A8 | "You would hate to lose all these records if you dropped your phone in the sea. Do something so you will not lose them." | A backup file is saved. | 3 | 2 min |
-| A9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/testplumbing**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 5 | 2 min |
+| A9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/testplumbing**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 3 (plus a tap into the link box) | 2 min |
 | A10 | "The app has a card asking about a customer's bill. Answer it: **Northside Strata has paid**." | The Northside Strata invoice shows as paid. Using Undo afterwards is fine. | 1 | 30 s |
-| A11 | "You want a quick way to get to your Instagram page, which is **@testplumbing**. Add it, then tap it to go there." | An Instagram button shows at the top of Settings, and tapping it opens instagram.com/testplumbing in a new tab. | 6 | 2 min |
+| A11 | "You want a quick way to get to your Instagram page, which is **@testplumbing**. Add it, then tap it to go there." | An Instagram button shows at the top of Settings, and tapping it opens instagram.com/testplumbing in a new tab. | 4 to add, 1 more to open it | 2 min |
 
 ## Track B: business with staff (about 22 minutes)
 
@@ -83,16 +82,16 @@ Start at the welcome screen on a fresh browser. Tap "Sample data: business with 
 | ID | What you read aloud | Success check | Expected taps | Aim for |
 |---|---|---|---|---|
 | B1 | "You have just opened the app. Who is working today, and roughly how many hours and how much in wages is planned this week?" | They say who is working today and read out the week's hours and wage estimate (**about 90 hours and about $2,556**). | 0 | 30 s |
-| B2 | "**Bea** has agreed to work this **Sunday, 7 am to 1 pm**, with a **30-minute unpaid break**. Put her on." | A Sunday shift for Bea, 07:00 to 13:00, 30 min break. | 4 | 2 min |
-| B3 | "**Ali's** Monday shift should really finish at **3 pm**, not 2:30. Fix it." | Ali's Monday shift ends at 3:00 pm. | 3 | 90 s |
-| B4 | "It is the end of the week. Make sure the hours people worked are right, and get the wages and super into your money records." | Wages and Super lines both show in My money. | 4 | 2 min |
-| B5 | "**Bea** wants **Monday and Tuesday next week** off. Book it, and tell me how much holiday leave she has left after that." | Leave booked for Bea, 2 weekdays. They read out about **27 hours** left. | 3 | 2 min |
-| B6 | "You used **3 bottles of milk**. Record that. Then find out what you need to order and get a message ready to send to the supplier." | Milk is down by 3 (to 5), and the order message for Dairy Fresh is on screen. | 7 | 2 min |
+| B2 | "**Bea** has agreed to work this **Sunday, 7 am to 1 pm**, with a **30-minute unpaid break**. Put her on." | A Sunday shift for Bea, 07:00 to 13:00, 30 min break. | 5 | 2 min |
+| B3 | "**Ali's** Monday shift should really finish at **3 pm**, not 2:30. Fix it." | Ali's Monday shift ends at 3:00 pm. | 4 | 90 s |
+| B4 | "It is the end of the week. Make sure the hours people worked are right, and get the wages and super into your money records." | Wages and Super lines both show in My money. The wages and super boxes start empty, so the tester has to type an amount or tap "Use the estimate" and "Use 12% of wages". | 7 | 2 min |
+| B5 | "**Bea** wants **Monday and Tuesday next week** off. Book it, and tell me how much holiday leave she has left after that." | Leave booked for Bea, 2 weekdays. They read out about **27 hours** left. | 5 | 2 min |
+| B6 | "You used **3 of the milk** (the app counts it as "each"). Record that. Then find out what you need to order and get a message ready to send to the supplier." | Milk is down by 3 (to 5), and the order message for Dairy Fresh is on screen. | 6 to the message, 7 with Copy | 2 min |
 | B7 | "Which licence or certificate will run out **soonest**, apart from ones that have already run out?" | They find **Bea's responsible service of alcohol** (about 10 days left). | 0 | 30 s |
-| B8 | "Please delete **Chen's** shift on Sunday. Oh no, that was a mistake. Get it back." | The shift is back. Using Undo is the intended route. | 2 | 45 s |
+| B8 | "Please delete **Chen's** shift on Sunday. Oh no, that was a mistake. Get it back." | The shift is back. Using Undo is the intended route. | 4 (3 if you count from the Team screen) | 45 s |
 
 Optional stretch for staff owners (B5b): "**Dana** also wants Monday and Tuesday off next week. What do you notice?" The app should warn that she has used more leave than she has built up. Note whether they spot it and what they make of it.
-| B9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/harbourstreet**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 5 | 2 min |
+| B9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/harbourstreet**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 3 (plus a tap into the link box) | 2 min |
 | B10 | "The app has a card asking about a customer's bill. Answer it: **Riverside Primary School has not paid yet**." | The card goes away and the invoice is still unpaid. | 1 | 30 s |
 
 ## What to watch for
@@ -102,21 +101,21 @@ These are the places we expect trouble. Do not mention them. Write down what act
 | Task | Watch for |
 |---|---|
 | A1 | Do they understand "Just me" and "I have staff"? Hesitation on "Are you registered for GST?" or the ABN box. Do they try to fill in everything? |
-| A2 | Do they find the New invoice button at once? Do they understand "Add GST on top" and "Price includes GST"? Do they check the preview before sending? |
+| A2 | Do they find the New invoice button at once? Do they understand "Add GST on top" and "Price includes GST"? Do they check the preview before choosing how to send? Do they understand the next screen says the message is ready, and that they have to copy it and send it themselves? |
 | A3 | How do they find expenses (My money tab)? Do they understand the category buttons? Which way do they add the photo? Do they think the photo is optional? |
-| A4 | Do they notice the Needs your attention card, or go looking in Get paid? |
+| A4 | Do they notice the Needs your attention card, or go looking in Get paid? Do they understand the message was copied, not sent? |
 | A5 / A6 | Which invoice do they open? Do they notice the Undo button after A5? Do they find "Mark as not paid"? How do they react to the "Are you sure?" sheet? |
 | A7 | Do they find Edit on the invoice screen? Do they change the GST choice, not just the amount? |
 | A8 | Do they find Settings? Do they open "Back up and restore"? Do they understand where the file goes? |
 | B1 | Do they find the numbers on Today without tapping? Do they understand "estimated wages"? |
 | B2 | Do they find the "Add" button next to Sunday? Is the time entry clear on a phone (AM or PM)? |
 | B3 | Do they tap the shift to edit it, or try to delete and re-add? |
-| B4 | Do they know what "Timesheets" means? Do they understand "Confirm all as rostered"? Do they notice the super line? |
+| B4 | Do they know what "Timesheets" means? Do they understand "Confirm all as rostered"? Do they notice the empty wages box and know what to do with it? Do they notice the super line? |
 | B5 | Do they find Leave under Team? Is the date picker easy? Do they notice the balance preview? |
 | B6 | Do they find Stock (Today card or Settings)? Do they use the minus buttons or the full screen? How do they find the order list? |
 | B7 | Do they look at Today or go to Team and Licences? |
 | B8 | Do they notice Undo, or do they try to re-enter the shift? |
-| A11 | Do they find Quick links at the top of Settings? Do they type the @name or look for a link to paste? Do they understand the button now sits on Settings and Today? |
+| A11 | Do they find Quick links at the top of Settings? Do they type the @name or look for a link to paste? Do they understand the button now sits on Settings and Today? Do they look for a "More" tab? (There is none.) |
 | A9 / B9 | Do they find "How you get paid" inside Your business? Do they understand what to paste in the link box? Do they notice the invoice now says how to pay? |
 | A10 / B10 | Do they understand the card without help? Do they tap "Not yet" and trust that it will ask again later? |
 
@@ -170,7 +169,7 @@ Also keep a running list of "things they expected that are not there". Rank them
 
 ## Known limits to tell testers if they ask
 
-- Nothing is really sent, charged or paid.
+- The app does not send, charge or pay anything. It prepares messages to copy and send yourself.
 - Reminders (Settings > Reminders) only work in the phone app, not in a web browser. In the browser the screen shows what would be sent.
 - Records stay on the tester's own phone. Clearing the browser, or a week of not using it on some iPhones, can remove them.
 - Sample data is dated around today, so some dates will look the same as the day you test.
@@ -178,4 +177,4 @@ Also keep a running list of "things they expected that are not there". Rank them
 
 ## Notes on the tap counts and times
 
-The "expected taps" were counted by walking through each task on the current prototype, and every task could be completed. The "aim for" times are my estimates (about twice an expert's time). After the first two sessions, replace them with what real owners actually take.
+The "expected taps" were counted on 26 Dec 2026 by walking through each task on the current prototype, and every task could be completed. Taps are counted from the Today screen after the app is set up or sample data is loaded (A1 and the setup part of A2 count from the welcome screen). Typing is not counted. Choosing from a list or picking a date by typing is not counted, but tapping a button is. The "aim for" times are my estimates (about twice an expert's time). After the first two sessions, replace them with what real owners actually take.

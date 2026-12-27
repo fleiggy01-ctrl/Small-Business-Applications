@@ -494,7 +494,7 @@ function vWelcome(){return`<main><div class="hero"><div class="logo" style="colo
 <button class="btn" data-a="type" data-t="solo">Just me</button>
 <button class="btn alt" data-a="type" data-t="staff">I have staff</button></div>
 <p class="mute" style="margin-top:28px;text-align:center">Just looking around?</p><div class="stack"><button class="btn alt" data-a="demo">Sample data: just me</button><button class="btn alt" data-a="demostaff">Sample data: business with staff</button></div>
-<p class="banner" style="margin-top:24px">Prototype for testing. Nothing is really sent, and data stays on this device.</p></main>`}
+<p class="banner" style="margin-top:24px">Prototype for testing. It does not send messages for you, and data stays on this device.</p></main>`}
 
 function vSetup(){return wrap(topbar('About your business','welcome'),`
 <p class="mute">This goes on your invoices. You can change it later.</p>
@@ -533,7 +533,7 @@ function vToday(){
   const start=showStart?`<div class="card"><div class="row"><b>Get started</b><button class="btn small alt" data-a="hidestart" style="min-height:40px">Hide</button></div><p class="mute" style="margin:6px 0 10px">${tasks.filter(x=>x.d).length} of ${tasks.length} done</p>${tasks.map(x=>`<button class="item" style="margin-bottom:8px;min-height:56px" data-a="${x.a}"${x.v?` data-v="${x.v}"`:''}><div class="row"><span>${x.d?'✓ ':''}${esc(x.t)}</span><span class="pill ${x.d?'paid':'open'}">${x.d?'Done':'To do'}</span></div></button>`).join('')}</div>`:'';
   const recs=S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length+S.shifts.length,age=S.created?daysBetween(S.created,today()):99,hasData=!S.sample&&recs>0&&(recs>=5||age>=2),stale=hasData&&(!S.lastBackup||daysBetween(S.lastBackup,today())>=7);
   const pn=fresh?[]:S.invoices.filter(nudgeDue).sort((a,b)=>(a.sentOn<b.sentOn?-1:a.sentOn>b.sentOn?1:a.no-b.no)),
-  paidNudge=pn.slice(0,2).map(i=>`<div class="card" style="background:var(--amb2);border-color:#f0d9a0"><b>Has ${esc(cust(i.cust).name)} paid invoice #${i.no}?</b><div class="mute">${money(calc(i.amt,i.mode).total)} · sent ${agoText(i.sentOn)}</div><div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="paid" data-id="${i.no}">Yes, mark paid</button><button class="btn small alt" data-a="notyet" data-id="${i.no}">Not yet</button></div></div>`).join('')+(pn.length>2?`<button class="item" data-a="nav" data-v="owed"><div class="mute">+${pn.length-2} more to check. Tap to see all unpaid invoices.</div></button>`:'');
+  paidNudge=pn.slice(0,2).map(i=>`<div class="card" style="background:var(--amb2);border-color:#f0d9a0"><b>Has ${esc(cust(i.cust).name)} paid invoice #${i.no}?</b><div class="mute">${money(calc(i.amt,i.mode).total)} · invoice made ${agoText(i.sentOn)}</div><div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="paid" data-id="${i.no}">Yes, mark paid</button><button class="btn small alt" data-a="notyet" data-id="${i.no}">Not yet</button></div></div>`).join('')+(pn.length>2?`<button class="item" data-a="nav" data-v="owed"><div class="mute">+${pn.length-2} more to check. Tap to see all unpaid invoices.</div></button>`:'');
   const nudge=stale?`<button class="item" data-a="nav" data-v="backup" style="background:var(--amb2);border-color:#f0d9a0"><b>Back up your records</b><div class="mute">${S.lastBackup?'Your last backup was '+agoText(S.lastBackup)+'.':'You have not saved a backup yet.'} Tap to save one.</div></button>`:'';
   return wrap(`<header><h1>Today</h1><time class="mute" datetime="${today()}" style="font-size:16px;white-space:nowrap">${dateLine(today())}</time></header>`,`
 ${S.sample?`<div class="banner">This is sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
@@ -663,16 +663,17 @@ ${S.profile.gst?`<label>${REGION.taxName}</label><div class="choices"><button cl
 <label>When is it due?</label><div class="choices">${[[0,'On receipt'],[7,'7 days'],[14,'14 days'],[30,'30 days']].map(([n,l])=>`<button class="choice ${D.days===n?'on':''}" data-a="days" data-v="${n}">${l}</button>`).join('')}</div>
 ${D.err?`<p class="err">${esc(D.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="wnext">Review</button></div></main>`}
   const inv=draftInv(),c=cust(inv.cust);
-  return head+`<main>${steps}<h2>Check and send</h2>${S.profile.gst&&!abnDigits(S.profile.abn)?`<div class="banner">A tax invoice needs your ${REGION.idLabel}. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="nav" data-v="biz">Add it in Settings</button> then press Back to return here.</div>`:''}${doc(inv)}<h3>Send it to ${esc(c.name)}</h3><div class="stack">
-<button class="btn" data-a="send" data-m="text">${ic('chat',20)} Send by text</button><button class="btn alt" data-a="send" data-m="email">${ic('mail',20)} Send by email</button><button class="btn alt" data-a="send" data-m="save">Save without sending</button></div></main>`;
+  return head+`<main>${steps}<h2>Check your invoice</h2>${S.profile.gst&&!abnDigits(S.profile.abn)?`<div class="banner">A tax invoice needs your ${REGION.idLabel}. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="nav" data-v="biz">Add it in Settings</button> then press Back to return here.</div>`:''}${doc(inv)}<h3>How will you send it to ${esc(c.name)}?</h3><div class="stack">
+<button class="btn" data-a="send" data-m="text">${ic('chat',20)} By text message</button><button class="btn alt" data-a="send" data-m="email">${ic('mail',20)} By email</button><button class="btn alt" data-a="send" data-m="save">Save without sending</button></div></main>`;
 }
 function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst},cust:D.cust,desc:D.desc.trim(),mode:S.profile.gst?D.mode:'none',amt:parseCents(D.amt),issued:today(),due:addDays(today(),D.days),reminders:[]}}
 
-function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),how=R.how==='save'?'saved':R.how==='email'?'emailed to '+esc(c.name):'texted to '+esc(c.name);
-  return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>Invoice #${i.no} ${how}</h2><p class="mute">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
-${R.how==='save'?'':`<div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message to send to ${esc(c.name)}:</p><textarea id="inv-msg" aria-label="Message to send" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button>${navigator.share?'<button class="btn alt" data-a="sharemsg">Share…</button>':''}</div></div>`}
-<div class="stack" style="margin-top:20px"><button class="btn" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div>
-<p class="banner" style="margin-top:20px">Prototype: nothing was actually sent.</p></div>`);}
+function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),save=R.how==='save',n=esc(c.name),
+  head=save?'Invoice #'+i.no+' is saved':'Invoice #'+i.no+' is ready to send to '+n,
+  lead=save?'Nothing has been sent to '+n+'.':'TidyMyBiz does not send it for you. Copy the message below, then send it from your '+(R.how==='email'?'email app':'messages app')+'.';
+  return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>${head}</h2><p class="mute" style="margin-bottom:6px">${lead}</p><p class="mute" style="margin-top:0">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
+${save?'':`<div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message for ${n}:</p><textarea id="inv-msg" aria-label="Message for ${n}" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn" data-a="copymsg">Copy message</button>${navigator.share?'<button class="btn alt" data-a="sharemsg">Share…</button>':''}</div></div>`}
+<div class="stack" style="margin-top:20px"><button class="btn${save?'':' alt'}" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div></div>`);}
 
 const CATS=['Supplies','Vehicle and fuel','Tools and equipment','Phone and internet','Insurance','Wages','Super','Other'];
 function vMoney(){
@@ -823,13 +824,13 @@ function vWages(){
   const ws=WG.ws,hasEx=!!WG.id,pct=Math.round(REGION.super.rate*100);
   return`<header><button class="back" data-a="tsback">‹ Back</button><h1>Wages and super</h1></header><main>
 <div class="card"><div class="mute">${dm(ws)} – ${dm(addDays(ws,6))}</div><div class="mute" style="margin-top:6px">Estimated from confirmed hours</div><div class="big" style="font-size:28px">${money(WG.est)}</div><div class="mute">${hrs(WG.mins)} confirmed${WG.pending?` · <span style="color:var(--amb)">${WG.pending} ${WG.pending===1?'shift':'shifts'} not confirmed yet</span>`:''}</div></div>
-<p class="mute" style="font-size:14px">Enter what you actually paid, or will pay, for these hours. The estimate is hours times each person's hourly rate. It leaves out overtime, penalty rates and leave loading, so your payroll figure will usually be higher.</p>
-<label for="w-amt2" style="margin-top:0">Wages ($)</label><input id="w-amt2" data-b="WG.amt" value="${esc(WG.amt)}" inputmode="decimal" placeholder="0.00">
+<p class="mute" style="font-size:14px">Type what you actually paid, or will pay, for these hours. If you have not worked it out yet, tap "Use the estimate". The estimate is hours times each person's hourly rate. It leaves out overtime, penalty rates and leave loading, so your payroll figure will usually be higher.</p>
+<label for="w-amt2" style="margin-top:0">Wages ($)</label><input id="w-amt2" data-b="WG.amt" value="${esc(WG.amt)}" inputmode="decimal" placeholder="${WG.est>0?'Estimate '+money(WG.est):'0.00'}">
 <div style="margin-top:8px"><button class="btn small alt" data-a="wagesest">Use the estimate</button></div>
 <label for="w-date">Date paid</label><input id="w-date" type="date" data-b="WG.date" value="${esc(WG.date)}" max="${today()}">
 <h3 style="margin-top:24px">Super</h3>
-<p class="mute" style="font-size:14px;margin-top:0">Super is paid on top of wages, into each person's super fund. The standard rate is ${pct}%. Enter what you paid, or leave it blank to skip it.</p>
-<label for="w-sup" style="margin-top:0">Super ($) <span class="mute">(optional)</span></label><input id="w-sup" data-b="WG.sup" value="${esc(WG.sup)}" inputmode="decimal" placeholder="0.00">
+<p class="mute" style="font-size:14px;margin-top:0">Super is paid on top of wages, into each person's super fund. The standard rate is ${pct}%. Type what you paid, tap "Use ${pct}% of wages", or leave it blank to skip it.</p>
+<label for="w-sup" style="margin-top:0">Super ($) <span class="mute">(optional)</span></label><input id="w-sup" data-b="WG.sup" value="${esc(WG.sup)}" inputmode="decimal" placeholder="${WG.est>0?pct+'% of estimate '+money(Math.round(WG.est*REGION.super.rate)):'0.00'}">
 <div style="margin-top:8px"><button class="btn small alt" data-a="wagessup">Use ${pct}% of wages</button></div>
 <label for="w-sdate">Super paid on</label><input id="w-sdate" type="date" data-b="WG.supDate" value="${esc(WG.supDate)}" max="${today()}">
 <p class="mute" style="font-size:14px;margin-top:6px">${pct}% of wages is a guide only. Super is worked out on ordinary earnings, so it usually leaves out overtime. From 1 July 2026 it is due to reach each fund within 7 business days after each payday. Check your payroll system or the ATO.</p>
@@ -911,7 +912,7 @@ function vLinks(){
   const row=(d,l)=>`<button class="item" data-a="linkedit" data-id="${l?esc(l.id):d.k}"><div class="row"><b>${esc(l?linkName(l):d.name)}</b><span class="pill ${l?'paid':'open'}">${l?'Edit':'Add'}</span></div><div class="mute" style="overflow-wrap:anywhere">${l?esc(linkShow(l)):'Not added'}</div></button>`;
   const others=S.links.filter(l=>l.k==='other');
   return wrap(topbar('Quick links','more'),`
-<p class="mute" style="margin-top:0">Add your pages, then tap them from the More screen to jump straight there. Only the ones you add will show.</p>
+<p class="mute" style="margin-top:0">Add your pages, then tap them from Settings or Today to jump straight there. Only the ones you add will show.</p>
 ${SOCIAL.map(d=>row(d,S.links.find(l=>l.id===d.k))).join('')}
 ${others.map(l=>row(OTHER,l)).join('')}
 ${others.length<MAXOTHER?`<button class="item" data-a="linkedit" data-id="new"><b>Add another link</b><div class="mute">For any other page, like Pinterest or Etsy</div></button>`:''}
@@ -1025,10 +1026,13 @@ function vSuppModal(){const q=S.supps.find(x=>x.id===M.supp);if(!q)return'';cons
 <div class="stack">${link}<button class="btn alt" data-a="editsupp" data-id="${q.id}">Edit</button><button class="btn warn" data-a="delsupp" data-id="${q.id}">Delete supplier</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vDelItemModal(){const i=S.items.find(x=>x.id===M.delitem);if(!i)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete item"><div class="sheet"><h2>Delete ${esc(i.name)}?</h2><p class="mute">Its history is deleted too. This cannot be undone.</p><div class="stack"><button class="btn warn" data-a="delitem" data-id="${i.id}">Delete item</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
+function remindMsg(i){const c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
+  return `Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`}
+function copyText(t){return(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>true,()=>{try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return !!ok}catch(e){return false}})}
 function vModal(){if(!M)return'';if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
-  const msg=`Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${payMsgPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`;
-  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Send a reminder"><div class="sheet"><h2>Send a friendly reminder</h2><p class="mute">To ${esc(c.name)} · ${esc(c.contact)}</p>
-<div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20)+' Send by email':ic('chat',20)+' Send by text'}</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
+  const msg=remindMsg(i);
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Remind customer"><div class="sheet"><h2>Remind ${esc(c.name)}</h2><p class="mute">Copy this message, then send it to ${esc(c.contact)} yourself.</p>
+<div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20):ic('chat',20)} Copy message</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
 const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,linkedit:()=>LK,invedit:()=>IE,custedit:()=>CU};
@@ -1170,7 +1174,7 @@ const A={
   delcust:e=>{const before=snapS();S.customers=S.customers.filter(x=>x.id!==e.id);M=null;save();showUndo('Customer deleted',before);render()},
   remind:e=>{M={id:+e.id};render()},
   closem:()=>{M=null;render()},
-  doremind:e=>{const i=S.invoices.find(x=>x.no===+e.id),before=snapS();i.reminders.push(today());save();M=null;render();showUndo('Reminder sent to '+cust(i.cust).name+' (prototype: not really sent)',before)},
+  doremind:async e=>{if(!M)return;M=null;const i=S.invoices.find(x=>x.no===+e.id),before=snapS(),nm=cust(i.cust).name,ok=await copyText(remindMsg(i));i.reminders.push(today());save();render();showUndo(ok?'Message copied. Paste it into a message to '+nm+'.':'Reminder noted. Copy the message and send it to '+nm+' yourself.',before)},
   mm:e=>{R.last=e.v==='1';render()},
   newexp:()=>{E={desc:'',amt:'',cat:'Other',when:'today',date:today(),gst:true};go('exp')},
   ecat:e=>{E.cat=e.v;E.err=null;render()},
@@ -1236,12 +1240,12 @@ const A={
   editlic:async e=>{const d=S.docs.find(x=>x.id===e.id);M=null;CD={id:d.id,owner:d.owner,type:d.type,title:d.type==='Other'?d.title:'',num:d.num||'',expiry:d.expiry||'',noexp:!d.expiry,remind:d.remind||30,photo:null,hadPhoto:!!d.photo,err:null};go('licadd',{week:R.week});if(d.photo){try{CD.photo=await DB.get('d'+d.id)}catch(err){}render()}},
   dellic:e=>{const before=snapS(),d=S.docs.find(x=>x.id===e.id);S.docs=S.docs.filter(x=>x.id!==e.id);save();M=null;showUndo('Deleted',before,d&&d.photo?['d'+e.id]:[]);render()},
   wagesopen:()=>{const ws=R.week||weekStart(today()),T=tsStats(ws),ex=wagesExp(ws),sx=superExp(ws),d=addDays(ws,6),date=ex?ex.date:(d>today()?today():d);
-    WG={ws,id:ex&&ex.id,supId:sx&&sx.id,est:T.cost,pending:T.pending,mins:T.mins,amt:((ex?ex.amt:T.cost)/100).toFixed(2),date,
-      sup:sx?(sx.amt/100).toFixed(2):(!ex&&T.cost>0?(Math.round(T.cost*REGION.super.rate)/100).toFixed(2):''),supDate:sx?sx.date:date,err:null};go('wages',{week:ws})},
+    WG={ws,id:ex&&ex.id,supId:sx&&sx.id,est:T.cost,pending:T.pending,mins:T.mins,amt:ex?(ex.amt/100).toFixed(2):'',date,
+      sup:sx?(sx.amt/100).toFixed(2):'',supDate:sx?sx.date:date,err:null};go('wages',{week:ws})},
   wagesest:()=>{WG.amt=(WG.est/100).toFixed(2);WG.err=null;render()},
-  wagessup:()=>{WG.sup=(Math.round(parseCents(WG.amt)*REGION.super.rate)/100).toFixed(2);WG.err=null;render()},
+  wagessup:()=>{if(!parseCents(WG.amt))return WG.err='Enter the wages first, or tap "Use the estimate". Then super can be worked out from them.',render();WG.sup=(Math.round(parseCents(WG.amt)*REGION.super.rate)/100).toFixed(2);WG.err=null;render()},
   wagessave:()=>{const amt=parseCents(WG.amt),blank=!String(WG.sup||'').trim(),sup=blank?0:parseCents(WG.sup);
-    if(!amt)return WG.err='Please enter the wages amount, like 1250 or 1250.50.',render();
+    if(!amt)return WG.err='Please enter what you paid in wages, like 1250 or 1250.50. Or tap "Use the estimate".',render();
     if(!WG.date)return WG.err='Please pick the day they were paid.',render();
     if(WG.date>today())return WG.err='That day is in the future.',render();
     if(!blank&&!sup)return WG.err='Super must be an amount like 150 or 150.50. Leave it blank to skip it.',render();

@@ -19,14 +19,12 @@ You will try an early version. **We are testing the app, not you.** Nothing you 
 
 ## About your information
 - **Please do not type in real customers, staff or numbers.** Use pretend names. We will give you the details to use.
-- Nothing is really sent: no texts, emails or payments.
+- The app does not send anything for you: no texts, emails or payments. When it says a message is ready, you copy it and send it yourself.
 - The pretend records stay only on your phone. You can delete them at the end, and we will show you how.
 - We would like to record the screen and your voice so we do not miss anything. You can say no, and the session will go ahead anyway. Recordings are kept only for working out what to improve, and are deleted afterwards.
 
 ## Opening the app
-Your host will send you a link, or you can type this into your phone's browser:
-
-**https://fleiggy01-ctrl.github.io/Small-Business-Applications/prototype/**
+Your host will give you a link to open in your phone's browser: **[the link your facilitator gives you]**.
 
 You do not need to download anything or make an account.
 

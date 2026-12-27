@@ -3,7 +3,7 @@
 Plans and a clickable prototype for a simple small-business app (Australia first).
 
 ## Try the prototype
-**[Open the prototype](https://fleiggy01-ctrl.github.io/Small-Business-Applications/prototype/)** (works on phone and PC; nothing is really sent and data stays on your device).
+**[Open the prototype](https://fleiggy01-ctrl.github.io/Small-Business-Applications/prototype/)** (works on phone and PC; it does not send messages for you, and data stays on your device).
 
 Tip: on the first screen, tap "Sample data: just me" or "Sample data: business with staff" for a quick tour.
 
