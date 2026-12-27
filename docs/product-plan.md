@@ -22,6 +22,8 @@ Get paid; My money; Customers and sales; My team; Stock and suppliers; Equipment
 - Free: the everyday jobs of a sole trader (invoices and who owes me, income and expenses, customers, to-dos, pricing questions).
 - Pro: sync across devices, automatic reminders, branded invoices, cash outlook, GST and BAS preparation.
 - Rostering pack (paid, per site or per seat): weekly roster, hours and estimated wage cost, timesheets (confirm or correct hours, share a summary for payroll) and leave (balances worked out from Full time, Part time or Casual, usual hours and start date; booking; roster clashes), then certificates and licences. Stock and equipment maintenance can follow as separate packs.
+- Payment links (built in the prototype): the owner pastes their own Stripe, Square or PayPal link plus PayID and bank details, and the app adds them to invoices and messages. Automatic "paid" detection (Stripe Connect and a backend with webhooks) is a later paid feature. Until then the app asks the owner "Has it been paid?" a few days after sending.
+- Before submitting to the Apple App Store and Google Play, re-confirm their current in-app purchase and payment rules for client payments (taking customers to an outside payment page for the owner's own goods and services is generally treated differently from selling digital features, but check the current wording).
 - Rule: gate extra jobs and conveniences, never access to the user's own data. Pricing figures are hypotheses to test.
 
 ## Build order
@@ -46,7 +48,7 @@ A week's confirmed hours can be recorded in My money as a Wages expense, so "You
 For anyone who keeps things on hand (a cafe's milk and cups, a tradie's fittings). The owner says what they have, taps Used some or Got more, and the app shows what is low and builds an order list by supplier, with a message ready to send. Receiving stock can add the cost to My money as a Supplies expense. Counts are only as good as the taps, so a Count action fixes drift after a stocktake. Not yet: barcode scanning, recipes or usage forecasts, purchase orders, and approved-supplier reviews (the spreadsheet's supplier register had review dates; testers have not asked for them).
 
 ## Licences and certificates
-One tracker for the business (insurance, trade licence, vehicle registration, food business registration) and for each person (food safety, first aid, RSA, working with children check, white card). Useful to sole traders as well as teams, so it sits outside the Rostering pack. A reasonable free-tier limit is a handful of items, with more items, photos and push reminders in Pro. The app records dates the owner types in and does not assert renewal periods.
+One tracker for the business (insurance, trade licence, vehicle registration, food business registration) and for each person (food safety, first aid, RSA, working with children check, white card). Useful to sole traders as well as teams, so it sits outside the Rostering pack. A reasonable free-tier limit is a handful of items, with more items and photos in Pro. Local reminders are built, so decide whether licence reminders (a safety matter) stay free while the rest are Pro. The app records dates the owner types in and does not assert renewal periods.
 
 ## Architecture notes
 - One TypeScript codebase. Web app first, wrapped for the app stores early (non-technical users search the stores).

@@ -72,6 +72,9 @@ Start at the welcome screen on a fresh browser.
 | A6 | "Oops. Mia has not actually paid yet, you tapped the wrong thing. Put it back how it was." | The oven repair invoice is unpaid again. Using the Undo button is a pass (1 tap). Going through the invoice is also a pass (4 taps, with an "Are you sure?" sheet). | 1 or 4 | 1 min |
 | A7 | "You charged **Northside Strata** the wrong price. The job should have been **$1,800 including GST**, not $1,980. Fix the bill." | Northside's invoice shows a total of **$1,800.00** with GST included. | 4 | 2 min |
 | A8 | "You would hate to lose all these records if you dropped your phone in the sea. Do something so you will not lose them." | A backup file is saved. | 3 | 2 min |
+| A9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/testplumbing**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 5 | 2 min |
+| A10 | "The app has a card asking about a customer's bill. Answer it: **Northside Strata has paid**." | The Northside Strata invoice shows as paid. Using Undo afterwards is fine. | 1 | 30 s |
+| A11 | "You want a quick way to get to your Instagram page, which is **@testplumbing**. Add it, then tap it to go there." | An Instagram button shows at the top of Settings, and tapping it opens instagram.com/testplumbing in a new tab. | 6 | 2 min |
 
 ## Track B: business with staff (about 22 minutes)
 
@@ -89,6 +92,8 @@ Start at the welcome screen on a fresh browser. Tap "Sample data: business with 
 | B8 | "Please delete **Chen's** shift on Sunday. Oh no, that was a mistake. Get it back." | The shift is back. Using Undo is the intended route. | 2 | 45 s |
 
 Optional stretch for staff owners (B5b): "**Dana** also wants Monday and Tuesday off next week. What do you notice?" The app should warn that she has used more leave than she has built up. Note whether they spot it and what they make of it.
+| B9 | "You want customers to be able to pay you online. Your payment link is **https://pay.example.com/harbourstreet**. Add it, then check it shows on an invoice." | The link is saved and appears under "How to pay" on an invoice. | 5 | 2 min |
+| B10 | "The app has a card asking about a customer's bill. Answer it: **Riverside Primary School has not paid yet**." | The card goes away and the invoice is still unpaid. | 1 | 30 s |
 
 ## What to watch for
 
@@ -111,6 +116,9 @@ These are the places we expect trouble. Do not mention them. Write down what act
 | B6 | Do they find Stock (Today card or Settings)? Do they use the minus buttons or the full screen? How do they find the order list? |
 | B7 | Do they look at Today or go to Team and Licences? |
 | B8 | Do they notice Undo, or do they try to re-enter the shift? |
+| A11 | Do they find Quick links at the top of Settings? Do they type the @name or look for a link to paste? Do they understand the button now sits on Settings and Today? |
+| A9 / B9 | Do they find "How you get paid" inside Your business? Do they understand what to paste in the link box? Do they notice the invoice now says how to pay? |
+| A10 / B10 | Do they understand the card without help? Do they tap "Not yet" and trust that it will ask again later? |
 
 ## Word check (3 minutes)
 
@@ -163,6 +171,7 @@ Also keep a running list of "things they expected that are not there". Rank them
 ## Known limits to tell testers if they ask
 
 - Nothing is really sent, charged or paid.
+- Reminders (Settings > Reminders) only work in the phone app, not in a web browser. In the browser the screen shows what would be sent.
 - Records stay on the tester's own phone. Clearing the browser, or a week of not using it on some iPhones, can remove them.
 - Sample data is dated around today, so some dates will look the same as the day you test.
 - This is not the store version. The final app will be installed from the App Store or Google Play.
