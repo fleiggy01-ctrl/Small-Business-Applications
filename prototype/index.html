@@ -88,19 +88,23 @@ const NATIVE=!!(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'
 const plug=n=>(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins[n])||null;
 const useNativeStore=()=>NATIVE&&!!plug('Preferences'),useFS=()=>NATIVE&&!!plug('Filesystem');
 let storeQueue=Promise.resolve();
+/* Storage full or blocked: say so instead of failing silently. Shown after the action's own toast so it is not hidden. */
+const saveFailed=()=>setTimeout(()=>{try{showToast('Sorry, your changes could not be saved on this device. Please save a backup now.',7000)}catch(e){}},0);
 const Store={
   async load(){if(useNativeStore()){const r=await plug('Preferences').get({key:KEY});return r&&r.value?JSON.parse(r.value):null}return JSON.parse(localStorage.getItem(KEY)||'null')},
-  save(json){if(useNativeStore())storeQueue=storeQueue.then(()=>plug('Preferences').set({key:KEY,value:json})).catch(()=>{});else localStorage.setItem(KEY,json)},
+  save(json){if(useNativeStore())storeQueue=storeQueue.then(()=>plug('Preferences').set({key:KEY,value:json})).catch(saveFailed);else{try{localStorage.setItem(KEY,json)}catch(e){saveFailed()}}},
   remove(){if(useNativeStore())storeQueue=storeQueue.then(()=>plug('Preferences').remove({key:KEY})).catch(()=>{});try{localStorage.removeItem(KEY)}catch(e){}}
 };
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=c=>(c/100).toLocaleString(REGION.locale,{style:'currency',currency:REGION.currency});
+/* Intl formatters are slow to create, so each is built once and reused (same output as toLocaleString) */
+const MONEYF=new Intl.NumberFormat(REGION.locale,{style:'currency',currency:REGION.currency}),FMTD=new Intl.DateTimeFormat(REGION.locale,{day:'numeric',month:'short',year:'numeric'}),FMTDM=new Intl.DateTimeFormat(REGION.locale,{day:'numeric',month:'short'});
+const money=c=>MONEYF.format(c/100);
 const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const today=()=>iso(new Date());
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
 const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
 const dateLine=d=>{const x=new Date(d+'T12:00:00');return x.toLocaleDateString(REGION.locale,{weekday:'long'})+' '+String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0')+'/'+String(x.getFullYear()).slice(-2)};
-const fmtDate=s=>new Date(s+'T12:00:00').toLocaleDateString(REGION.locale,{day:'numeric',month:'short',year:'numeric'});
+const fmtDate=s=>FMTD.format(new Date(s+'T12:00:00'));
 const first=n=>String(n).trim().split(/\s+/)[0];
 const parseCents=s=>{const v=parseFloat(String(s).replace(/[$,\s]/g,''));return isFinite(v)&&v>0?Math.round(v*100):0};
 
@@ -198,7 +202,7 @@ const cust=id=>S.customers.find(c=>c.id===id);
 
 /* ---------- Receipt photos: compressed, kept on this device (IndexedDB) ---------- */
 const IDB={
-  open(){return this._p||(this._p=new Promise((res,rej)=>{const r=indexedDB.open('easybiz-receipts',1);r.onupgradeneeded=()=>r.result.createObjectStore('r');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  open(){return this._p||(this._p=new Promise((res,rej)=>{const r=indexedDB.open('easybiz-receipts',1);r.onupgradeneeded=()=>r.result.createObjectStore('r');r.onsuccess=()=>res(r.result);r.onerror=()=>{this._p=null;rej(r.error)}}))},
   async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('r',mode),q=fn(t.objectStore('r'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
   put(id,v){return this.tx('readwrite',o=>o.put(v,id))},
   get(id){return this.tx('readonly',o=>o.get(id))},
@@ -214,6 +218,9 @@ const FS={
   async keys(){try{const r=await plug('Filesystem').readdir({path:'receipts',directory:'DATA'});return(r.files||[]).map(f=>String(f.name||f).replace(/\.txt$/,''))}catch(e){return[]}},
   async clear(){for(const k of await this.keys())await this.del(k)}
 };
+/* Photos come from IndexedDB or a restored backup, so only a real image data address is ever put in a page */
+const PHOTO_RE=/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/;
+const imgSrc=v=>typeof v==='string'&&PHOTO_RE.test(v)?v:'';
 const hasPhotoStore=()=>useFS()||!!window.indexedDB;
 const DB={
   put:(i,v)=>useFS()?FS.put(i,v):IDB.put(i,v),
@@ -225,17 +232,18 @@ const DB={
 async function shrink(file){
   let bmp;
   try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}
-  catch(e){bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file)})}
+  catch(e){const u=URL.createObjectURL(file);try{bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=u})}finally{URL.revokeObjectURL(u)}}
   const w=bmp.width||bmp.naturalWidth,h=bmp.height||bmp.naturalHeight,k=Math.min(1,1280/Math.max(w,h));
   const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+  if(bmp.close)bmp.close();
   return c.toDataURL('image/jpeg',0.72);
 }
 
 /* ---------- Rostering helpers (hours and estimated cost only; never pay) ---------- */
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const weekStart=d=>{const x=new Date(d+'T12:00:00');return addDays(d,-((x.getDay()+6)%7))};
-const dm=d=>new Date(d+'T12:00:00').toLocaleDateString(REGION.locale,{day:'numeric',month:'short'});
+const dm=d=>FMTDM.format(new Date(d+'T12:00:00'));
 const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 const fmtTime=t=>{let[h,m]=t.split(':').map(Number);const ap=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+' '+ap};
 const hrs=m=>(Math.round(m/60*100)/100)+'\u00a0h';
@@ -386,7 +394,8 @@ async function makeBackup(){
 function checkBackup(b){
   if(!b||(b.app!=='tidymybiz'&&b.app!=='easybiz')||!b.data||typeof b.data!=='object')return'That is not a TidyMyBiz backup file.';
   if((b.version||1)>1)return'This backup was made by a newer version of the app. Please update the app first.';
-  if(!b.data.profile||(b.data.invoices&&!Array.isArray(b.data.invoices)))return'This backup looks damaged, so it was not used.';
+  const d=b.data,lists=['customers','invoices','expenses','staff','shifts','leave','docs','items','supps','moves'],okId=x=>x.id===undefined||(typeof x.id==='string'&&/^[\w.-]{1,60}$/.test(x.id));
+  if(!d.profile||typeof d.profile!=='object'||lists.some(k=>d[k]!==undefined&&(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||!okId(x))))||(d.invoices||[]).some(i=>!Number.isFinite(i.no)||!Number.isFinite(i.amt)||typeof i.due!=='string'||typeof i.issued!=='string')||(d.expenses||[]).some(e=>!Number.isFinite(e.amt)||typeof e.date!=='string')||(b.photos!==undefined&&(typeof b.photos!=='object'||b.photos===null)))return'This backup looks damaged, so it was not used.';
   return'';
 }
 const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||'Unnamed business',created:b.created?String(b.created).slice(0,10):'',inv:(d.invoices||[]).length,exp:(d.expenses||[]).length,staff:(d.staff||[]).length,items:(d.items||[]).length,photos:Object.keys(b.photos||{}).length}};
@@ -547,7 +556,7 @@ function teamToday(){
 }
 function reminded(i){const d=daysBetween(i.reminders[i.reminders.length-1],today());return d===0?'today':d===1?'yesterday':d+' days ago'}
 
-function row(i){const s=status(i);return`<button class="item" data-a="open" data-id="${i.no}"><div class="row"><b>${esc(cust(i.cust).name)}</b><b>${money(calc(i.amt,i.mode).total)}</b></div><div class="row"><span class="mute">#${i.no} · ${esc(i.desc).slice(0,28)}</span><span class="pill ${s.k}">${s.label}</span></div></button>`}
+function row(i){const s=status(i);return`<button class="item" data-a="open" data-id="${i.no}"><div class="row"><b>${esc(cust(i.cust).name)}</b><b>${money(calc(i.amt,i.mode).total)}</b></div><div class="row"><span class="mute">#${i.no} · ${esc(i.desc.slice(0,28))}</span><span class="pill ${s.k}">${s.label}</span></div></button>`}
 function vOwed(){
   const inv=[...S.invoices].sort((a,b)=>b.no-a.no),by=k=>inv.filter(i=>status(i).k===k);
   const sec=(t,l)=>l.length?`<h3>${t}</h3>${l.map(row).join('')}`:'';
@@ -661,7 +670,7 @@ function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.ab
 
 function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),how=R.how==='save'?'saved':R.how==='email'?'emailed to '+esc(c.name):'texted to '+esc(c.name);
   return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>Invoice #${i.no} ${how}</h2><p class="mute">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
-${R.how==='save'?'':`<div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message to send to ${esc(c.name)}:</p><textarea id="inv-msg" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button>${navigator.share?'<button class="btn alt" data-a="sharemsg">Share…</button>':''}</div></div>`}
+${R.how==='save'?'':`<div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message to send to ${esc(c.name)}:</p><textarea id="inv-msg" aria-label="Message to send" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button>${navigator.share?'<button class="btn alt" data-a="sharemsg">Share…</button>':''}</div></div>`}
 <div class="stack" style="margin-top:20px"><button class="btn" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div>
 <p class="banner" style="margin-top:20px">Prototype: nothing was actually sent.</p></div>`);}
 
@@ -692,7 +701,7 @@ ${E.when==='date'?`<input type="date" aria-label="Date" data-b="E.date" value="$
 ${p.gst?`<label>Did the price include ${REGION.taxName}?</label><div class="choices"><button class="choice ${E.gst?'on':''}" data-a="egst" data-v="1">Yes</button><button class="choice ${!E.gst?'on':''}" data-a="egst" data-v="0">No / not sure</button></div><p class="mute" style="margin-top:6px">If it was a business purchase from a ${REGION.taxName}-registered shop, it usually did.</p>`:''}
 <label>Receipt photo <span class="mute">(optional)</span></label>
 <input type="file" id="p-cam" accept="image/*" capture="environment" hidden data-file="1"><input type="file" id="p-gal" accept="image/*" hidden data-file="1">
-${E.photo?`<img class="thumb" src="${E.photo}" alt="Photo of your receipt"><button class="btn alt small" data-a="rmphoto">Remove photo</button>`:`<div class="choices"><button class="choice" data-a="pick" data-v="p-cam">${ic('cam',20)} Take a photo</button><button class="choice" data-a="pick" data-v="p-gal">${ic('clip',20)} Choose a photo</button></div>`}
+${E.photo?`<img class="thumb" src="${imgSrc(E.photo)}" alt="Photo of your receipt"><button class="btn alt small" data-a="rmphoto">Remove photo</button>`:`<div class="choices"><button class="choice" data-a="pick" data-v="p-cam">${ic('cam',20)} Take a photo</button><button class="choice" data-a="pick" data-v="p-gal">${ic('clip',20)} Choose a photo</button></div>`}
 ${E.err?`<p class="err">${esc(E.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="saveexp">${E.id?'Save changes':'Save expense'}</button></div>`,true);
 }
 function vTeam(){
@@ -807,7 +816,7 @@ ${CD.type==='Other'?`<label for="d-title">Name</label><input id="d-title" data-b
 <label>Show it on Today before it expires</label><div class="choices four">${[[7,'1 week'],[30,'30 days'],[60,'60 days'],[90,'90 days']].map(([n,l])=>`<button class="choice ${CD.remind===n?'on':''}" data-a="licremind" data-v="${n}">${l}</button>`).join('')}</div>
 <label>Photo of it <span class="mute">(optional)</span></label>
 <input type="file" id="d-cam" accept="image/*" capture="environment" hidden data-file="C"><input type="file" id="d-gal" accept="image/*" hidden data-file="C">
-${CD.photo?`<img class="thumb" src="${CD.photo}" alt="Photo of the document"><button class="btn alt small" data-a="licrm">Remove photo</button>`:`<div class="choices"><button class="choice" data-a="pick" data-v="d-cam">${ic('cam',20)} Take a photo</button><button class="choice" data-a="pick" data-v="d-gal">${ic('clip',20)} Choose a photo</button></div>`}
+${CD.photo?`<img class="thumb" src="${imgSrc(CD.photo)}" alt="Photo of the document"><button class="btn alt small" data-a="licrm">Remove photo</button>`:`<div class="choices"><button class="choice" data-a="pick" data-v="d-cam">${ic('cam',20)} Take a photo</button><button class="choice" data-a="pick" data-v="d-gal">${ic('clip',20)} Choose a photo</button></div>`}
 ${CD.err?`<p class="err">${esc(CD.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="savelic">Save</button></div></main>`+tabs();
 }
 function vWages(){
@@ -992,7 +1001,7 @@ function vRestoreModal(){const u=M.restore.sum,cur=S&&(S.invoices.length+S.expen
 <div class="stack">${cur?'<button class="btn alt" data-a="backup">Save a backup of my current records first</button>':''}<button class="btn warn" data-a="dorestore">Replace with this backup</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
 function vExpModal(){const e=S.expenses.find(x=>x.id===M.exp);if(!e)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Expense"><div class="sheet"><h2>${esc(e.desc)}</h2><p class="mute">${money(e.amt)} · ${esc(e.cat)} · ${fmtDate(e.date)}</p>
-${e.receipt?(M.img?`<img class="thumb" style="max-height:340px" src="${M.img}" alt="Receipt photo">`:(M.loaded?'<p class="mute">The photo could not be found on this device.</p>':'<p class="mute">Loading photo…</p>')):''}
+${e.receipt?(M.img?`<img class="thumb" style="max-height:340px" src="${imgSrc(M.img)}" alt="Receipt photo">`:(M.loaded?'<p class="mute">The photo could not be found on this device.</p>':'<p class="mute">Loading photo…</p>')):''}
 <div class="stack"><button class="btn" data-a="editexp" data-id="${e.id}">Edit this expense</button><button class="btn warn" data-a="delexp" data-id="${e.id}">Delete this expense</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vShiftModal(){const x=S.shifts.find(q=>q.id===M.shift);if(!x)return'';const p=person(x.staff),c=shiftCalc(x);
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Shift"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${fmtDate(x.date)}<br>${fmtTime(x.start)} – ${fmtTime(x.end)}${c.overnight?' (finishes next day)':''}<br>${hrs(c.paid)} paid${x.brk?' after a '+x.brk+' minute break':''}${p?' · estimated '+money(Math.round(c.paid*p.rate/60)):''}</p>${overlaps(x)?'<p class="err">This is double-booked: the same person has another shift at that time.</p>':''}
@@ -1006,10 +1015,10 @@ function vCopyModal(){const ws=R.week||weekStart(today()),n=weekStats(ws).list.l
 <div class="stack"><button class="btn" data-a="docopy">Copy shifts</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 function vLeaveModal(){const l=S.leave.find(x=>x.id===M.leave);if(!l)return'';const p=person(l.staff);
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Leave"><div class="sheet"><h2>${esc(p?p.name:'Removed person')}</h2><p class="mute">${esc(l.type)}<br>${fmtDate(l.from)}${l.from===l.to?'':' to '+fmtDate(l.to)}<br>${hh(l.hours)}</p><div class="stack"><button class="btn" data-a="editleave" data-id="${l.id}">Edit this leave</button><button class="btn warn" data-a="dellv" data-id="${l.id}">Delete this leave</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
-function vShareModal(){return`<div class="modal" role="dialog" aria-modal="true" aria-label="Copy and share"><div class="sheet"><h2>${esc(M.title||'Summary for payroll')}</h2><p class="mute">${esc(M.intro||'Copy this into an email, message or your payroll software.')}</p><textarea id="share-t" readonly rows="10" style="font-size:15px">${esc(M.text)}</textarea><div class="stack" style="margin-top:12px"><button class="btn" data-a="copytext">Copy</button>${navigator.share?'<button class="btn alt" data-a="sharetext">Share…</button>':''}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+function vShareModal(){return`<div class="modal" role="dialog" aria-modal="true" aria-label="Copy and share"><div class="sheet"><h2>${esc(M.title||'Summary for payroll')}</h2><p class="mute">${esc(M.intro||'Copy this into an email, message or your payroll software.')}</p><textarea id="share-t" aria-label="Text to copy" readonly rows="10" style="font-size:15px">${esc(M.text)}</textarea><div class="stack" style="margin-top:12px"><button class="btn" data-a="copytext">Copy</button>${navigator.share?'<button class="btn alt" data-a="sharetext">Share…</button>':''}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vLicModal(){const d=S.docs.find(x=>x.id===M.lic);if(!d)return'';const st=licStatus(d);
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Licence"><div class="sheet"><h2>${esc(d.title)}</h2><p class="mute">${esc(licOwner(d))}${d.num?'<br>'+esc(d.num):''}<br>${st.line.charAt(0).toUpperCase()+st.line.slice(1)}</p>
-${d.photo?(M.img?`<img class="thumb" style="max-height:340px" src="${M.img}" alt="Photo of the document">`:(M.loaded?'<p class="mute">The photo could not be found on this device.</p>':'<p class="mute">Loading photo…</p>')):''}
+${d.photo?(M.img?`<img class="thumb" style="max-height:340px" src="${imgSrc(M.img)}" alt="Photo of the document">`:(M.loaded?'<p class="mute">The photo could not be found on this device.</p>':'<p class="mute">Loading photo…</p>')):''}
 <div class="stack"><button class="btn" data-a="editlic" data-id="${d.id}">Edit or enter the new expiry date</button><button class="btn warn" data-a="dellic" data-id="${d.id}">Delete</button><button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 function vSuppModal(){const q=S.supps.find(x=>x.id===M.supp);if(!q)return'';const its=S.items.filter(i=>i.supp===q.id),c=q.contact||'',link=/@/.test(c)?`<a class="btn" href="mailto:${esc(c)}">Email ${esc(q.name)}</a>`:(c?`<a class="btn" href="tel:${esc(c.replace(/[^+\d]/g,''))}">Call ${esc(c)}</a>`:'');
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Supplier"><div class="sheet"><h2>${esc(q.name)}</h2><p class="mute">${esc(c)||'No contact details'}${q.note?'<br>'+esc(q.note):''}</p>${its.length?`<p class="mute">Supplies: ${its.map(i=>esc(i.name)).join(', ')}</p>`:''}
@@ -1102,7 +1111,7 @@ const A={
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);mark()},
   dorestore:async()=>{
     const b=M.restore.raw,before=snapS();
-    try{for(const [k,v] of Object.entries(b.photos||{}))await DB.put(k,v)}catch(e){}
+    try{for(const [k,v] of Object.entries(b.photos||{}))if(/^[\w.-]{1,60}$/.test(k)&&imgSrc(v))await DB.put(k,v)}catch(e){}
     S=b.data;normalize();save();M=null;go('today');showUndo('Backup restored',before)},
   remon:async()=>{
     if(!NATIVE||!LN())return toast('Reminders work in the phone app.');
