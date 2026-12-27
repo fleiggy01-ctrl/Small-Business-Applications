@@ -30,6 +30,10 @@ Data is stored only in that browser (localStorage). The app never sends anything
 ## Reminders
 Settings > Reminders lists what the phone app will remind you about: licences and certificates (before they expire and on the day), overdue invoices (the day after they are due and a week later), stock to order, and backups. You choose the time of day and whether reminders show names and amounts. "Coming up" lists the next ten. Reminders are only sent by the store app, because a web page cannot wake itself up. In a browser the screen shows what would be sent. The phone keeps at most the soonest 60, and the list is re-planned whenever records change or the app opens.
 
+"Not yet" asks again in three calendar days, even if the invoice becomes overdue. An overdue check appears in the invoice’s existing row under "Needs your attention" until you answer it. If the check and an overdue alert fall on the same day for the same invoice, the phone sends just the check. Alerts on other dates stay in place. Marking the invoice paid cancels its pending reminders.
+
+Run `node --test prototype/tests/payment-reminders.js` from the repository root with Node 24. The tests use a simulated phone notification queue and require no packages.
+
 ## What payment links do and do not do
 - Part 1 only: the app puts your own payment link and bank details on the invoice and in the message. The customer pays through your provider, not through the app.
 - The app does not know when you have been paid. You tell it, by answering the Today card or tapping Mark paid. Automatic paid detection is not built (it would need Stripe Connect and a server).
