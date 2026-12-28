@@ -33,7 +33,8 @@ p{margin:0 0 12px}
 .stack>*+*{margin-top:12px}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .pill{white-space:nowrap;display:inline-block;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
-.pill.over{background:var(--red2);color:var(--red)}.pill.open{background:var(--amb2);color:var(--amb)}.pill.paid{background:var(--g2);color:var(--g)}
+.rtag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:13px;font-weight:700;background:var(--g2);color:var(--g);white-space:nowrap}
+.pill.over{background:var(--red2);color:var(--red)}.pill.open{background:var(--amb2);color:var(--amb)}.pill.paid{background:var(--g2);color:var(--g)}.pill.ready{background:var(--g2);color:var(--g)}
 .item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;min-height:64px}
 label{display:block;font-weight:700;margin:16px 0 6px}
 input,textarea{width:100%;font:inherit;padding:14px;border:2px solid var(--line);border-radius:12px;background:#fff;min-height:56px}
@@ -116,6 +117,7 @@ function calc(amountCents,mode){
 }
 function status(inv){
   if(inv.paidOn)return{k:'paid',label:'Paid'};
+  if(inv.repeatId&&!inv.sentOn)return{k:'ready',label:'Ready to send'};
   const late=daysBetween(inv.due,today());
   if(late>0)return{k:'over',label:late+(late===1?' day':' days')+' overdue',days:late};
   const left=-late;return{k:'open',label:left===0?'Due today':'Due in '+left+(left===1?' day':' days')};
@@ -164,6 +166,66 @@ const linkName=l=>l.k==='other'?(l.label||'Link'):socialDef(l.k).name;
 const linkShow=l=>l.url.replace(/^https:\/\/(www\.)?/,'').replace(/\/$/,'');
 function linkList(){const o=SOCIAL.map(d=>d.k);return[...S.links].sort((a,b)=>(o.indexOf(a.k)<0?99:o.indexOf(a.k))-(o.indexOf(b.k)<0?99:o.indexOf(b.k)))}
 
+/* ---------- Repeat invoices ----------
+   A repeat is a saved plan: who, what, how much, how often. The app has no server and cannot run in the background,
+   so it only makes an invoice READY when it is opened (or comes back to the front). It never sends anything by itself.
+   Dates always come from the original anchor date (idx = which occurrence is next), so 31 Jan monthly gives
+   28 Feb, then 31 Mar, not 28 Mar. If several are missed, only the most recent one is made. */
+const FREQ={weekly:{days:7,name:'Every week',pick:'Weekly'},fortnightly:{days:14,name:'Every 2 weeks',pick:'Every 2 weeks'},monthly:{months:1,name:'Every month',pick:'Monthly'},quarterly:{months:3,name:'Every 3 months',pick:'Every 3 months'},halfyearly:{months:6,name:'Every 6 months',pick:'Every 6 months'},yearly:{months:12,name:'Every year',pick:'Yearly'}};
+const isoOk=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(new Date(s+'T12:00:00'))===s;
+function addPeriod(a,f,n){
+  const F=FREQ[f];if(F.days)return addDays(a,F.days*n);
+  const d=new Date(a+'T12:00:00'),day=d.getDate(),t=new Date(d.getFullYear(),d.getMonth()+F.months*n,1,12),last=new Date(t.getFullYear(),t.getMonth()+1,0,12).getDate();
+  t.setDate(Math.min(day,last));return iso(t);
+}
+const repNext=r=>addPeriod(r.anchor,r.freq,r.idx);
+const repDone=r=>(r.max>0&&r.issuedCount>=r.max)||(!!r.end&&repNext(r)>r.end);
+/* The first occurrence after today counted from the issue date: {date, n} */
+function repFirst(issued,freq){let n=1;while(n<5000&&addPeriod(issued,freq,n)<=today())n++;return{date:addPeriod(issued,freq,n),n}}
+/* The latest occurrence on or before today (and the end date): {k, missed} or null if nothing is due yet */
+function repDue(r,t){
+  const lim=r.end&&r.end<t?r.end:t;let k=r.idx;if(addPeriod(r.anchor,r.freq,k)>lim)return null;
+  while(k-r.idx<5000&&addPeriod(r.anchor,r.freq,k+1)<=lim)k++;
+  return{k,missed:k-r.idx};
+}
+/* Makes ready any invoice that is due. Safe to call as often as you like. Returns how many were made. */
+function runRepeats(){
+  if(!S||!Array.isArray(S.repeats)||!S.repeats.length)return 0;
+  const t=today();let made=0,dirty=false;
+  S.repeats.forEach(r=>{
+    if(r.paused||repDone(r)||!cust(r.cust))return;
+    const d=repDue(r,t);if(!d)return;
+    const issued=addPeriod(r.anchor,r.freq,d.k),dup=S.invoices.some(i=>i.repeatId===r.id&&i.issued===issued);
+    r.idx=d.k+1;r.next=repNext(r);dirty=true;if(dup)return;
+    const c=cust(r.cust),inv={no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst},cust:r.cust,desc:r.desc,mode:S.profile.gst?(r.mode==='none'?'add':r.mode):'none',amt:r.amt,issued,due:addDays(issued,r.termDays),buyer:(c.abn||'').slice(0,200),reminders:[],sent:[],repeatId:r.id};
+    if(d.missed>0)inv.skipped=d.missed;
+    S.invoices.push(inv);S.nextNo++;r.issuedCount++;made++;
+  });
+  if(dirty)save();
+  return made;
+}
+const repReady=()=>S.invoices.filter(i=>i.repeatId&&!i.sentOn&&!i.paidOn);
+const skippedNote=n=>pl(n,'earlier one was','earlier ones were')+' not made. You can add '+(n===1?'it':'them')+' with New invoice.';
+const repDate=d=>(d.slice(0,4)===today().slice(0,4)?FMTDM:FMTD).format(new Date(d+'T12:00:00'));
+function repStopText(r){return r.end?'Stops after '+repDate(r.end)+'.':r.max?'Stops after '+pl(r.max,'invoice')+'.':'Keeps going until you stop it.'}
+const blankRP=issued=>({on:false,freq:'monthly',firstAuto:true,issued:issued||today(),first:repFirst(issued||today(),'monthly').date,stop:'never',end:'',max:'',err:null});
+function repPreview(f){
+  if(!isoOk(f.first))return'Pick the first repeat date.';
+  return FREQ[f.freq].name+'. Next one '+repDate(f.first)+'. '+(f.stop==='date'&&isoOk(f.end)?'Stops after '+repDate(f.end)+'.':f.stop==='count'&&parseInt(f.max,10)>0?'Stops after '+pl(parseInt(f.max,10),'invoice')+'.':f.stop==='never'?'Keeps going until you stop it.':'');
+}
+function repCheck(f,orig){
+  if(!FREQ[f.freq])return'Please pick how often.';
+  if(!isoOk(f.first)||(f.first<=today()&&!(orig&&f.first===orig)&&!(f.mode==='edit'&&f.first===today())))return f.mode==='edit'?'Please pick a date that is today or later.':'Please pick a first repeat date after today.';
+  if(f.stop==='date'&&(!isoOk(f.end)||f.end<f.first))return'Please pick a stop date on or after the first repeat date.';
+  if(f.stop==='count'&&!(/^\d{1,3}$/.test(String(f.max).trim())&&parseInt(f.max,10)>=1))return'Please enter how many invoices to make, like 6.';
+  return'';
+}
+function repAdd(f,inv){
+  const fi=f.firstAuto?repFirst(inv.issued,f.freq):null;
+  const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),cust:inv.cust,desc:inv.desc,amt:inv.amt,mode:inv.mode,freq:f.freq,anchor:fi?inv.issued:f.first,idx:fi?fi.n:0,end:f.stop==='date'?f.end:'',max:f.stop==='count'?parseInt(f.max,10):0,paused:false,termDays:Math.max(0,daysBetween(inv.issued,inv.due)),createdFrom:inv.no,issuedCount:0,created:today()};
+  r.next=repNext(r);S.repeats.push(r);return r;
+}
+
 /* ---------- State ---------- */
 let S=NATIVE?null:JSON.parse(localStorage.getItem(KEY)||'null');
 function normalize(){
@@ -175,7 +237,12 @@ function normalize(){
   S.leave.forEach(l=>{if(l.type==='Sick leave')l.type=PERSONAL});
   {const seen={};S.links=(Array.isArray(S.links)?S.links:[]).map(l=>{if(!l||typeof l!=='object'||!socialDef(l.k))return null;const url=linkCheckUrl(l.url);if(!url)return null;
     const id=l.k==='other'?String(l.id||''):l.k;return{id,k:l.k,label:String(l.label||'').slice(0,30),v:String(l.v||'').slice(0,300),url}}).filter(l=>{if(!l||seen[l.id]||(l.k==='other'&&!/^o[1-3]$/.test(l.id)))return false;seen[l.id]=1;return true});S.linksInMsg=!!S.linksInMsg}
-  S.invoices.forEach(i=>{if(typeof i.buyer!=='string')i.buyer='';if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst};i.sent=Array.isArray(i.sent)?i.sent.filter(e=>e&&typeof e.at==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.at)).map(e=>({at:e.at,method:e.method==='text'?'text':'email'})):[]});
+  {const seen={},n=v=>Number.isFinite(v)?Math.max(0,Math.floor(v)):0;S.repeats=(Array.isArray(S.repeats)?S.repeats:[]).map(r=>{
+    if(!r||typeof r!=='object'||!FREQ[r.freq]||!isoOk(r.anchor)||!Number.isFinite(r.amt)||r.amt<=0||typeof r.cust!=='string')return null;
+    let id=typeof r.id==='string'&&/^[\w.-]{1,60}$/.test(r.id)?r.id:'';if(!id||seen[id])id='r'+Math.random().toString(36).slice(2,10);seen[id]=1;
+    const o={id,cust:r.cust,desc:String(r.desc||'').slice(0,500),amt:Math.round(r.amt),mode:['add','incl','none'].includes(r.mode)?r.mode:'add',freq:r.freq,anchor:r.anchor,idx:Math.min(n(r.idx),20000),end:isoOk(r.end)?r.end:'',max:Math.min(n(r.max),999),paused:!!r.paused,termDays:Math.min(n(r.termDays),365),createdFrom:Number.isFinite(r.createdFrom)?r.createdFrom:0,issuedCount:n(r.issuedCount),created:isoOk(r.created)?r.created:today()};
+    o.next=addPeriod(o.anchor,o.freq,o.idx);return o}).filter(Boolean)}
+  S.invoices.forEach(i=>{if(typeof i.repeatId!=='string'||!/^[\w.-]{1,60}$/.test(i.repeatId))delete i.repeatId;if(!Number.isFinite(i.skipped)||i.skipped<1)delete i.skipped;if(typeof i.buyer!=='string')i.buyer='';if(!i.biz)i.biz={name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst};i.sent=Array.isArray(i.sent)?i.sent.filter(e=>e&&typeof e.at==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.at)).map(e=>({at:e.at,method:e.method==='text'?'text':'email'})):[]});
 }
 normalize();
 let R={view:S?'today':'welcome'};   // current screen
@@ -194,6 +261,7 @@ let MV=null;                         // stock movement draft
 let SP=null;                         // supplier draft
 let BZ=null;                         // business details draft
 let IE=null;                         // invoice edit draft
+let RP=blankRP();                    // repeat invoice draft
 let CU=null;                         // customer edit draft
 let LK=null;                         // quick link edit draft
 let BKERR='';                        // backup restore error
@@ -394,11 +462,11 @@ async function makeBackup(){
 function checkBackup(b){
   if(!b||(b.app!=='tidymybiz'&&b.app!=='easybiz')||!b.data||typeof b.data!=='object')return'That is not a TidyMyBiz backup file.';
   if((b.version||1)>1)return'This backup was made by a newer version of the app. Please update the app first.';
-  const d=b.data,lists=['customers','invoices','expenses','staff','shifts','leave','docs','items','supps','moves'],okId=x=>x.id===undefined||(typeof x.id==='string'&&/^[\w.-]{1,60}$/.test(x.id));
-  if(!d.profile||typeof d.profile!=='object'||lists.some(k=>d[k]!==undefined&&(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||!okId(x))))||(d.invoices||[]).some(i=>!Number.isFinite(i.no)||!Number.isFinite(i.amt)||typeof i.due!=='string'||typeof i.issued!=='string')||(d.expenses||[]).some(e=>!Number.isFinite(e.amt)||typeof e.date!=='string')||(b.photos!==undefined&&(typeof b.photos!=='object'||b.photos===null)))return'This backup looks damaged, so it was not used.';
+  const d=b.data,lists=['customers','invoices','expenses','staff','shifts','leave','docs','items','supps','moves','repeats'],okId=x=>x.id===undefined||(typeof x.id==='string'&&/^[\w.-]{1,60}$/.test(x.id));
+  if(!d.profile||typeof d.profile!=='object'||lists.some(k=>d[k]!==undefined&&(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||!okId(x))))||(d.invoices||[]).some(i=>!Number.isFinite(i.no)||!Number.isFinite(i.amt)||typeof i.due!=='string'||typeof i.issued!=='string')||(d.repeats||[]).some(r=>!Number.isFinite(r.amt)||typeof r.anchor!=='string'||typeof r.freq!=='string')||(d.expenses||[]).some(e=>!Number.isFinite(e.amt)||typeof e.date!=='string')||(b.photos!==undefined&&(typeof b.photos!=='object'||b.photos===null)))return'This backup looks damaged, so it was not used.';
   return'';
 }
-const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||'Unnamed business',created:b.created?String(b.created).slice(0,10):'',inv:(d.invoices||[]).length,exp:(d.expenses||[]).length,staff:(d.staff||[]).length,items:(d.items||[]).length,photos:Object.keys(b.photos||{}).length}};
+const backupSummary=b=>{const d=b.data;return{name:(d.profile&&d.profile.name)||'Unnamed business',created:b.created?String(b.created).slice(0,10):'',inv:(d.invoices||[]).length,exp:(d.expenses||[]).length,staff:(d.staff||[]).length,items:(d.items||[]).length,rep:(Array.isArray(d.repeats)?d.repeats:[]).length,photos:Object.keys(b.photos||{}).length}};
 
 /* ---------- Reminders ----------
    buildReminders() works out what the phone should remind you about, and when. It is plain arithmetic on your records.
@@ -424,12 +492,14 @@ function buildReminders(now){
   if(R_.lic)S.docs.forEach(d=>{if(!d.expiry)return;const who=licOwner(d);
     add('lic-w-'+d.id,atHour(addDays(d.expiry,-(d.remind||30)),H),'Licence or certificate expiring soon',d.title+' ('+who+') expires on '+fmtDate(d.expiry)+'.','A licence or certificate is expiring soon. Open TidyMyBiz to see which.',{view:'lic'});
     add('lic-x-'+d.id,atHour(d.expiry,H),'Expires today',d.title+' ('+who+') expires today.','A licence or certificate expires today.',{view:'lic'})});
-  if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn)return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
+  if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn||(i.repeatId&&!i.sentOn))return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
     // Prefer the requested check over an overdue alert for the same invoice and day.
     const nf=nudgeFrom(i),dayOne=addDays(i.due,1),daySeven=addDays(i.due,7);
     if(nf)add('inv-n-'+i.no,atHour(nf,H),'Has your invoice been paid?','Has '+nm+' paid invoice #'+i.no+' ('+amt+')?','Has an invoice been paid? Open TidyMyBiz to check.',{view:'inv',id:i.no});
     if(dayOne!==nf)add('inv-1-'+i.no,atHour(dayOne,H),'Invoice overdue','Invoice #'+i.no+' for '+nm+' ('+amt+') is overdue.','An invoice is overdue. Open TidyMyBiz to follow it up.',{view:'inv',id:i.no});
     if(daySeven!==nf)add('inv-7-'+i.no,atHour(daySeven,H),'Invoice still unpaid','Invoice #'+i.no+' for '+nm+' ('+amt+') is a week overdue.','An invoice is still unpaid a week after it was due.',{view:'inv',id:i.no})});
+  if(R_.inv)S.repeats.forEach(r=>{if(r.paused||repDone(r))return;const c=cust(r.cust);
+    add('rep-'+r.id,atHour(r.next,H),'A repeat invoice is ready','Your repeat invoice for '+(c?c.name:'a customer')+' ('+money(calc(r.amt,r.mode).total)+') is ready to send. Open TidyMyBiz.','An invoice is ready to send. Open TidyMyBiz.',{view:'today'})});
   if(R_.stock){const low=S.items.filter(needsOrder);if(low.length){let at=atHour(todayStr,H);if(at<=now)at=atHour(tomorrow,H);
     const names=low.slice(0,3).map(i=>i.name).join(', ')+(low.length>3?' and '+(low.length-3)+' more':'');
     add('stock',at,'Stock to order',pl(low.length,'item')+' to order: '+names+'.','Some stock is running low. Open TidyMyBiz to see the order list.',{view:'order'})}}
@@ -507,7 +577,7 @@ function seedStaff(){
   S.sample=true;addDemoStock('cafe');
   save();
 }
-const tg=v=>{const g={owed:['owed','inv','wiz','sent','invedit','cust','custedit'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd','rem','links']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
+const tg=v=>{const g={owed:['owed','inv','wiz','sent','invedit','cust','custedit','repeats','repform'],money:['money','exp'],team:['team','shift','people','sheets','tsedit','leave','leaveadd','wages'],more:['stock','order','supp','item','itemadd','move','suppadd','rem','links']};g[S.profile.type==='staff'?'team':'more'].push('lic','licadd');return g[v]||[]};
 const tabs=()=>{const base=[['today','home','Today'],['owed','cash','Get paid'],['money','chart','My money']];if(S.profile.type==='staff')base.push(['team','team','Team']);base.push(['more','gear','Settings']);
   return `<nav class="tabs" aria-label="Main">${base.map(([v,i,l])=>`<button data-a="nav" data-v="${v}" class="${R.view===v||tg(v).includes(R.view)?'on':''}"><b>${ic(i)}</b>${l}</button>`).join('')}</nav>`};
 const topbar=(title,back)=>`<header>${back?`<button class="back" data-a="nav" data-v="${back}" aria-label="Go back">‹ Back</button>`:''}<h1>${esc(title)}</h1></header>`;
@@ -539,7 +609,7 @@ function stats(ym){
 }
 function totals(){
   const inv=S.invoices,t=today(),ym=t.slice(0,7);
-  const unpaid=inv.filter(i=>!i.paidOn),over=unpaid.filter(i=>status(i).k==='over');
+  const unpaid=inv.filter(i=>!i.paidOn&&!(i.repeatId&&!i.sentOn)),over=unpaid.filter(i=>status(i).k==='over');
   const sum=a=>a.reduce((n,i)=>n+calc(i.amt,i.mode).total,0);
   const paidM=inv.filter(i=>i.paidOn&&i.paidOn.startsWith(ym));
   return{owed:sum(unpaid),nOwed:unpaid.length,over,overSum:sum(over),inM:sum(paidM),gstM:paidM.reduce((n,i)=>n+calc(i.amt,i.mode).gst,0)};
@@ -547,6 +617,7 @@ function totals(){
 
 const madeLine=St=>St.made<0?'You are down <b>'+money(-St.made)+'</b>':'You made <b>'+money(St.made)+'</b>';
 function vToday(){
+  runRepeats();
   const T=totals(),p=S.profile,h=new Date().getHours(),St=stats(today().slice(0,7));
   const hello=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   const attention=T.over.sort((a,b)=>status(b).days-status(a).days);
@@ -564,7 +635,7 @@ function vToday(){
 ${S.sample?`<div class="banner">This is sample data. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="startown">Start my own</button></div>`:''}
 <h2>${hello}</h2><p class="mute" style="margin-top:-8px">${esc(p.name)}</p>
 <button class="btn" data-a="new" style="margin-bottom:16px">${ic('plus',20)} New invoice</button>
-${nudge}${start}${paidNudge}
+${repReadyCard()}${nudge}${start}${paidNudge}
 ${fresh?'':`<div class="card"><div class="mute">Money owed to you</div><div class="big">${money(T.owed)}</div>
 <div class="mute">${T.nOwed} unpaid ${T.nOwed===1?'invoice':'invoices'}${T.over.length?` · <b style="color:var(--red)">${money(T.overSum)} overdue</b>`:''}</div></div>
 <button class="item" data-a="nav" data-v="money"><div class="mute">Money in this month</div><div class="big" style="font-size:28px">${money(St.inT)}</div><div class="mute">Out ${money(St.outT)} · ${madeLine(St)}</div>${p.gst?`<div class="mute">Set aside for ${REGION.taxName}: <b>${money(Math.max(0,St.gstNet))}</b></div>`:''}</button>
@@ -575,6 +646,12 @@ ${nudgeDue(i)?`<div class="row" style="margin-top:10px;gap:8px"><b>Has ${esc(cus
 <div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-a="remind" data-id="${i.no}">Send reminder</button><button class="btn small alt" data-a="paid" data-id="${i.no}">Mark paid</button></div></div>`).join(''):`<div class="card"><b>All clear</b><div class="mute">Nobody is overdue right now.</div></div>`}`}
 ${p.type==='staff'&&!quiet?teamToday():''}${quiet?'':licToday()}${quiet?'':stockToday()}${linksToday()}`);
 }
+function repReadyCard(){
+  const rd=repReady().sort((a,b)=>a.no-b.no);if(!rd.length)return'';
+  return`<div class="card" style="border-color:var(--g)"><b>${rd.length===1?'1 repeat invoice is ready to send':rd.length+' repeat invoices are ready to send'}</b><p class="mute" style="margin:4px 0 0">TidyMyBiz made ${rd.length===1?'it':'them'} when you opened the app. Nothing has been sent. You tap Send.</p>
+${rd.slice(0,3).map(i=>`<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><div class="row"><b>${esc(cust(i.cust).name)}</b><b>${money(calc(i.amt,i.mode).total)}</b></div><div class="mute">#${i.no} · due ${fmtDate(i.due)}</div>${i.skipped?`<div class="mute" role="note">${esc(skippedNote(i.skipped))}</div>`:''}<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button class="btn small" data-a="again" data-id="${i.no}">Send</button><button class="btn small alt" data-a="open" data-id="${i.no}">Look first</button><button class="btn small alt" data-a="rpskipinv" data-id="${i.no}">Skip this one</button></div></div>`).join('')}
+${rd.length>3?`<button class="item" style="margin:12px 0 0" data-a="nav" data-v="owed"><div class="mute">+${rd.length-3} more. Tap to see them in Get paid.</div></button>`:''}</div>`;
+}
 function teamToday(){
   if(!S.staff.length)return`<h3>Your team</h3><button class="item" data-a="nav" data-v="people"><b>Add your team</b><div class="mute">Add your people to start rostering and see estimated hours.</div></button>`;
   const t=today(),W=weekStats(weekStart(t)),now=W.list.filter(x=>x.date===t),away=S.leave.filter(l=>l.from<=t&&l.to>=t),pend=S.shifts.filter(x=>x.date<=t&&x.date>=addDays(t,-30)&&!x.ok).length;
@@ -582,11 +659,11 @@ function teamToday(){
 }
 function reminded(i){const d=daysBetween(i.reminders[i.reminders.length-1],today());return d===0?'today':d===1?'yesterday':d+' days ago'}
 
-function row(i){const s=status(i);return`<button class="item" data-a="open" data-id="${i.no}"><div class="row"><b>${esc(cust(i.cust).name)}</b><b>${money(calc(i.amt,i.mode).total)}</b></div><div class="row"><span class="mute">#${i.no} · ${esc(i.desc.slice(0,28))}</span><span class="pill ${s.k}">${s.label}</span></div></button>`}
+function row(i){const s=status(i);return`<button class="item" data-a="open" data-id="${i.no}"><div class="row"><b>${esc(cust(i.cust).name)}${i.repeatId?' <span class="rtag">Repeat</span>':''}</b><b>${money(calc(i.amt,i.mode).total)}</b></div><div class="row"><span class="mute">#${i.no} · ${esc(i.desc.slice(0,28))}</span><span class="pill ${s.k}">${s.label}</span></div></button>`}
 function vOwed(){
   const inv=[...S.invoices].sort((a,b)=>b.no-a.no),by=k=>inv.filter(i=>status(i).k===k);
   const sec=(t,l)=>l.length?`<h3>${t}</h3>${l.map(row).join('')}`:'';
-  return wrap(`<header><h1>Get paid</h1><button class="btn small alt" data-a="nav" data-v="cust">Customers</button></header>`,`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button>${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
+  return wrap(`<header><h1>Get paid</h1><button class="btn small alt" data-a="nav" data-v="cust">Customers</button></header>`,`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button><button class="item" style="margin-top:12px" data-a="nav" data-v="repeats"><div class="row"><b>Repeat invoices</b><span class="mute">${S.repeats.length?S.repeats.length:'Set up'}</span></div><div class="mute">For jobs you bill every week or month</div></button>${sec('Ready to send',by('ready'))}${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
 }
 
 function validatePayLink(v){
@@ -819,10 +896,10 @@ ${payBlock(i,p)}</div>`;
 }
 function vInv(){
   const i=S.invoices.find(x=>x.no===R.id);if(!i)return vOwed();
-  const s=status(i);
-  return wrap(topbar('Invoice #'+i.no,'owed'),`<div class="row" style="margin-bottom:12px"><span class="pill ${s.k}">${s.label}</span>${i.reminders.length?`<span class="mute">Reminded ${reminded(i)}</span>`:''}</div>${doc(i)}${i.sent.length?`<div style="margin-top:14px"><h3 style="margin:0 0 6px">Sent again</h3>${i.sent.map((e,k)=>`<div class="row" style="justify-content:space-between;gap:8px;min-height:44px"><span>Sent again ${fmtDate(e.at)} ${sentHow(e.method)}</span><button class="btn small alt" style="width:auto;min-height:44px" data-a="rmsent" data-id="${i.no}" data-k="${k}" aria-label="Remove entry for ${fmtDate(e.at)}">Remove</button></div>`).join('')}</div>`:''}
+  const s=status(i),rp=i.repeatId?S.repeats.find(x=>x.id===i.repeatId):null,has=!!S.repeats.find(x=>x.createdFrom===i.no),ready=i.repeatId&&!i.sentOn&&!i.paidOn;
+  return wrap(topbar('Invoice #'+i.no,'owed'),`<div class="row" style="margin-bottom:12px"><span class="pill ${s.k}">${s.label}</span>${i.reminders.length?`<span class="mute">Reminded ${reminded(i)}</span>`:''}</div>${i.repeatId?`<div class="banner" style="text-align:left"><span class="rtag">Repeat</span> ${ready?'TidyMyBiz made this one ready when you opened the app. It has not been sent.':'This invoice came from a repeat invoice.'}${i.skipped?' '+esc(skippedNote(i.skipped)):''} <button class="btn small alt" style="min-height:44px;margin-top:8px" data-a="nav" data-v="repeats">See repeat invoices</button></div>`:''}${doc(i)}${i.sent.length?`<div style="margin-top:14px"><h3 style="margin:0 0 6px">Sent again</h3>${i.sent.map((e,k)=>`<div class="row" style="justify-content:space-between;gap:8px;min-height:44px"><span>Sent again ${fmtDate(e.at)} ${sentHow(e.method)}</span><button class="btn small alt" style="width:auto;min-height:44px" data-a="rmsent" data-id="${i.no}" data-k="${k}" aria-label="Remove entry for ${fmtDate(e.at)}">Remove</button></div>`).join('')}</div>`:''}
 <div class="stack" style="margin-top:16px">${i.paidOn?`<p class="mute" style="margin:0">Paid on ${fmtDate(i.paidOn)}.</p><button class="btn alt" data-a="askunpaid" data-id="${i.no}">Mark as not paid</button>`:`<button class="btn" data-a="remind" data-id="${i.no}">Send a reminder</button><button class="btn alt" data-a="paid" data-id="${i.no}">Mark as paid</button>`}
-<button class="btn alt" data-a="again" data-id="${i.no}">${i.sentOn?'Send again':'Send the PDF'}</button><button class="btn alt" data-a="openpdf" data-id="${i.no}">Open or save PDF</button><button class="btn alt" data-a="editinv" data-id="${i.no}">Edit invoice</button><button class="btn alt" data-a="askdelinv" data-id="${i.no}" style="border-color:var(--red);color:var(--red)">Delete invoice</button></div>`);
+<button class="btn alt" data-a="again" data-id="${i.no}">${i.sentOn?'Send again':'Send the PDF'}</button><button class="btn alt" data-a="openpdf" data-id="${i.no}">Open or save PDF</button><button class="btn alt" data-a="editinv" data-id="${i.no}">Edit invoice</button>${rp||has?'':`<button class="btn alt" data-a="mkrepeat" data-id="${i.no}">Make this a repeat invoice</button>`}<button class="btn alt" data-a="askdelinv" data-id="${i.no}" style="border-color:var(--red);color:var(--red)">Delete invoice</button></div>`);
 }
 function vInvEdit(){
   const i=S.invoices.find(x=>x.no===IE.no);if(!i)return vOwed();
@@ -840,6 +917,28 @@ ${i.paidOn?`<label for="ie-paid">Paid on</label><input id="ie-paid" type="date" 
 ${IE.err?`<p class="err">${esc(IE.err)}</p>`:''}<div class="stack" style="margin-top:16px"><button class="btn" data-a="saveinv">Save changes</button><button class="btn alt" data-a="ieback">Cancel</button></div>`);
 }
 const pl=(n,w,w2)=>n+' '+(n===1?w:(w2||w+'s'));
+function repWords(r){return repDone(r)?'Finished.':r.paused?FREQ[r.freq].name+'. Paused.':FREQ[r.freq].name+'. Next one '+repDate(r.next)+'.'}
+function vRepeats(){
+  const card=r=>{const c=cust(r.cust),done=repDone(r),st=done?['Finished','paid']:r.paused?['Paused','over']:['Active','open'],tot=money(calc(r.amt,r.mode).total);
+    return`<div class="card"><div class="row"><b>${esc(c?c.name:'Customer')}</b><b>${tot}</b></div><div class="mute">${esc(r.desc.slice(0,60))}</div>
+<div class="row" style="margin-top:6px"><span>${esc(FREQ[r.freq].name)}${done||r.paused?'':' · next '+esc(repDate(r.next))}</span><span class="pill ${st[1]}">${st[0]}</span></div>
+<div class="mute" style="margin-top:4px">${done?'No more will be made. Past invoices are kept.':r.paused?'Paused. Nothing is made until you resume.':esc(repStopText(r))} ${r.issuedCount?pl(r.issuedCount,'invoice')+' made so far.':''}</div>
+<div class="row" style="margin-top:12px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button class="btn small alt" data-a="repedit" data-id="${r.id}">Edit</button>${done?'':`<button class="btn small alt" data-a="${r.paused?'rpresume':'rppause'}" data-id="${r.id}">${r.paused?'Resume':'Pause'}</button>`}${done||r.paused?'':`<button class="btn small alt" data-a="rpskipnext" data-id="${r.id}">Skip next</button>`}<button class="btn small alt" style="border-color:var(--red);color:var(--red)" data-a="askstoprep" data-id="${r.id}">${done?'Remove':'Stop'}</button></div></div>`};
+  return wrap(topbar('Repeat invoices','owed'),`<p class="mute">TidyMyBiz makes each invoice ready when you open the app. You tap Send. It never sends by itself, and it cannot make anything while the app stays closed.</p><p class="mute">If you miss several in a row, only the most recent one is made, with a note.</p>
+${S.repeats.length?S.repeats.map(card).join(''):`<div class="card"><b>No repeat invoices yet</b><p class="mute" style="margin:6px 0 0">Good for rent, retainers and regular jobs. When you make an invoice, switch on "Repeat this invoice". Or open an invoice you already made and tap "Make this a repeat invoice".</p></div>`}<button class="btn" data-a="new">${ic('plus',20)} New invoice</button>`);
+}
+function vRepForm(){
+  const ed=RP.mode==='edit',r=ed?S.repeats.find(x=>x.id===RP.id):null,i=ed?null:S.invoices.find(x=>x.no===RP.no),c=cust(ed?r.cust:i.cust),tx=REGION.taxName,biz=ed?S.profile:(i.biz||S.profile),amt=parseCents(RP.amt),t=calc(amt,biz.gst?(RP.gmode||'add'):'none');
+  const body=ed?`<div class="banner">Changes apply to invoices made from now on. Invoices already made are not changed.</div><p><b>${esc(c?c.name:'Customer')}</b></p>
+<label for="rp-desc" style="margin-top:0">What is it for?</label><textarea id="rp-desc" data-b="RP.desc">${esc(RP.desc)}</textarea>
+<label for="rp-amt">Amount ($)</label><input id="rp-amt" data-b="RP.amt" data-live="rp" value="${esc(RP.amt)}" inputmode="decimal">
+${S.profile.gst?`<label>${tx}</label><div class="choices"><button class="choice ${RP.gmode!=='incl'?'on':''}" data-a="rpmode" data-v="add">Add ${tx} on top</button><button class="choice ${RP.gmode==='incl'?'on':''}" data-a="rpmode" data-v="incl">Price includes ${tx}</button></div>`:''}`
+   :`<div class="card"><b>${esc(c.name)}</b><div class="mute">${esc(i.desc)}</div><div class="mute">${money(calc(i.amt,i.mode).total)} · copied from invoice #${i.no}</div></div>`;
+  return`<header><button class="back" data-a="rpback">‹ Back</button><h1>${ed?'Change repeat invoice':'Make this a repeat invoice'}</h1></header><main>${body}${repFields()}<div class="stack" style="margin-top:16px"><button class="btn" data-a="rpsave">${ed?'Save changes':'Start repeating'}</button><button class="btn alt" data-a="rpback">Cancel</button></div></main>`;
+}
+function vStopRepModal(){const r=S.repeats.find(x=>x.id===M.stoprep);if(!r)return'';const c=cust(r.cust),done=repDone(r);
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Stop repeat invoice"><div class="sheet"><h2>${done?'Remove':'Stop'} this repeat invoice?</h2><p class="mute">${esc(c?c.name:'Customer')} · ${esc(FREQ[r.freq].name)} · ${money(calc(r.amt,r.mode).total)}. No more invoices will be made. Past invoices are kept.</p>
+<div class="stack"><button class="btn warn" data-a="dostoprep" data-id="${r.id}">${done?'Remove it':'Stop repeating'}</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
 function vCust(){
   const list=S.customers.map(c=>{const n=S.invoices.filter(i=>i.cust===c.id).length;return`<button class="item" data-a="opencust" data-id="${c.id}"><div class="row"><b>${esc(c.name)}</b><span class="mute">${pl(n,'invoice')}</span></div><div class="mute">${esc(c.contact||'No contact details')}</div></button>`}).join('');
   return wrap(topbar('Customers','owed'),`<p class="mute">Tap a customer to fix a name or number. New customers are added when you create an invoice.</p>${list||'<p class="mute">No customers yet.</p>'}`);
@@ -857,9 +956,9 @@ function vUnpaidModal(){const i=S.invoices.find(x=>x.no===M.unpaid);if(!i)return
 function vDelInvModal(){const i=S.invoices.find(x=>x.no===M.delinv);if(!i)return'';
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete invoice"><div class="sheet"><h2>Delete invoice #${i.no}?</h2><p class="mute">${esc(cust(i.cust).name)} · ${money(calc(i.amt,i.mode).total)}.${i.paidOn?' It is paid, so the money also comes out of Money in.':''} If you only need to change something, use Edit instead. The number #${i.no} will not be used again.</p>
 <div class="stack"><button class="btn warn" data-a="dodelinv" data-id="${i.no}">Delete invoice</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
-function vCustModal(){const c=S.customers.find(x=>x.id===M.cust);if(!c)return'';const n=S.invoices.filter(i=>i.cust===c.id).length;
-  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Customer"><div class="sheet"><h2>${esc(c.name)}</h2><p class="mute">${esc(c.contact||'No contact details')}<br>${pl(n,'invoice')}</p>${n?`<p class="mute">A customer with invoices cannot be deleted. Change the name instead if it is wrong.</p>`:''}
-<div class="stack"><button class="btn" data-a="editcust" data-id="${c.id}">Edit</button>${n?'':`<button class="btn warn" data-a="delcust" data-id="${c.id}">Delete customer</button>`}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
+function vCustModal(){const c=S.customers.find(x=>x.id===M.cust);if(!c)return'';const n=S.invoices.filter(i=>i.cust===c.id).length,nr=S.repeats.filter(r=>r.cust===c.id).length;
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Customer"><div class="sheet"><h2>${esc(c.name)}</h2><p class="mute">${esc(c.contact||'No contact details')}<br>${pl(n,'invoice')}</p>${n?`<p class="mute">A customer with invoices cannot be deleted. Change the name instead if it is wrong.</p>`:nr?`<p class="mute">This customer has a repeat invoice, so it cannot be deleted. Stop the repeat first.</p>`:''}
+<div class="stack"><button class="btn" data-a="editcust" data-id="${c.id}">Edit</button>${n||nr?'':`<button class="btn warn" data-a="delcust" data-id="${c.id}">Delete customer</button>`}<button class="btn alt" data-a="closem">Close</button></div></div></div>`;}
 const BIG_INV=100000;
 const buyerNote=(gst,total,buyer)=>gst&&total>=BIG_INV&&!String(buyer||'').trim()?`<div class="banner" id="buyer-note">Tax invoices of ${money(BIG_INV)} or more should show who the customer is, like their ${REGION.idLabel} or address. You can add it here, or send without it.</div>`:'';
 function buyerBox(inv){const t=calc(inv.amt,inv.mode);
@@ -881,8 +980,21 @@ ${S.profile.gst?`<label>${REGION.taxName}</label><div class="choices"><button cl
 <label>When is it due?</label><div class="choices">${[[0,'On receipt'],[7,'7 days'],[14,'14 days'],[30,'30 days']].map(([n,l])=>`<button class="choice ${D.days===n?'on':''}" data-a="days" data-v="${n}">${l}</button>`).join('')}</div>
 ${D.err?`<p class="err">${esc(D.err)}</p>`:''}<div style="margin-top:20px"><button class="btn" data-a="wnext">Review</button></div></main>`}
   const inv=draftInv(),c=cust(inv.cust);
-  return head+`<main>${steps}<h2>Check your invoice</h2>${S.profile.gst&&!abnDigits(S.profile.abn)?`<div class="banner">A tax invoice needs your ${REGION.idLabel}. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="nav" data-v="biz">Add it in Settings</button> then press Back to return here.</div>`:''}${S.profile.gst?buyerBox(inv):''}<div id="docp">${doc(inv)}</div><h3>How will you send it to ${esc(c.name)}?</h3><div class="stack">
+  return head+`<main>${steps}<h2>Check your invoice</h2>${S.profile.gst&&!abnDigits(S.profile.abn)?`<div class="banner">A tax invoice needs your ${REGION.idLabel}. <button class="btn small" style="margin-left:6px;min-height:44px;width:auto" data-a="nav" data-v="biz">Add it in Settings</button> then press Back to return here.</div>`:''}${S.profile.gst?buyerBox(inv):''}<div id="docp">${doc(inv)}</div>${repWizCard(c)}<h3>How will you send it to ${esc(c.name)}?</h3><div class="stack">
 <button class="btn" data-a="send" data-m="text">${ic('chat',20)} By text message</button><button class="btn alt" data-a="send" data-m="email">${ic('mail',20)} By email</button><button class="btn alt" data-a="send" data-m="save">Save without sending</button></div></main>`;
+}
+function repWizCard(c){
+  return`<div class="card" style="margin-top:16px"><button class="item" style="margin-bottom:0" data-a="rpon" aria-pressed="${RP.on}"><div class="row"><b>Repeat this invoice</b><span class="pill ${RP.on?'paid':'open'}">${RP.on?'On':'Off'}</span></div><div class="mute">Make the same invoice for ${esc(c.name)} again on a schedule.</div></button>${RP.on?repFields():''}</div>`;
+}
+function repFields(){
+  const f=RP,ed=f.mode==='edit';
+  return`<label for="rp-first">${ed?'Next invoice date':'First repeat date'}</label><input id="rp-first" type="date" data-b="RP.first" data-live="rp" value="${esc(f.first)}">
+<label>How often?</label><div class="choices">${Object.keys(FREQ).map(k=>`<button class="choice ${f.freq===k?'on':''}" data-a="rpfreq" data-v="${k}">${FREQ[k].pick}</button>`).join('')}</div>
+<label>When should it stop?</label><div class="choices">${[['never','Keep going until I stop it'],['date','Stop after a date'],['count','Stop after some invoices']].map(([k,l])=>`<button class="choice ${f.stop===k?'on':''}" data-a="rpstop" data-v="${k}">${l}</button>`).join('')}</div>
+${f.stop==='date'?`<label for="rp-end">Stop after this date</label><input id="rp-end" type="date" data-b="RP.end" data-live="rp" value="${esc(f.end)}">`:''}${f.stop==='count'?`<label for="rp-max">${ed?'Total number of invoices to make ('+f.made+' made so far)':'Number of repeat invoices to make'}</label><input id="rp-max" data-b="RP.max" data-live="rp" inputmode="numeric" value="${esc(f.max)}" placeholder="e.g. 6">`:''}
+<p style="margin:12px 0 0" id="rplive"><b>${esc(repPreview(f))}</b></p>
+<p class="mute" style="margin:8px 0 0">TidyMyBiz makes the invoice ready when you open the app. You tap Send. It never sends by itself.</p>
+${f.err?`<p class="err">${esc(f.err)}</p>`:''}`;
 }
 function draftInv(){return{no:S.nextNo,biz:{name:S.profile.name,abn:S.profile.abn||'',pay:S.profile.pay||'',gst:!!S.profile.gst},cust:D.cust,desc:D.desc.trim(),mode:S.profile.gst?D.mode:'none',amt:parseCents(D.amt),issued:today(),due:addDays(today(),D.days),buyer:(D.buyer||'').trim().slice(0,200),reminders:[],sent:[]}}
 
@@ -892,7 +1004,7 @@ function vSent(){const i=S.invoices.find(x=>x.no===R.id),c=cust(i.cust),save=R.h
   head=fb?(again?'PDF saved, not sent again yet':'PDF saved, not sent yet'):sent?'Invoice #'+i.no+(man?' marked as sent to ':' shared with ')+n:'Invoice #'+i.no+' is saved',
   lead=save?'Nothing has been sent to '+n+'.':fb?(again?'Nothing new has been sent to '+n+' from this device yet.':'Nothing has been sent to '+n+' from this device yet.'):sent?((man?'Marked as sent. ':R.via==='share'?'The PDF went to your share sheet. ':'')+'We cannot see if '+n+' got it, so check with them if you are unsure.'):'Not sent yet. You can send the PDF to '+n+' now or any time later.',
   note=SM&&SM.no===i.no?`<div class="banner" role="status" style="text-align:left">${esc(SM.t)}</div>${fb?`<div class="stack" style="margin-bottom:8px"><button class="btn" data-a="marksent">I sent it</button></div>`:''}`:'';
-  return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>${head}</h2><p class="mute" style="margin-bottom:6px">${lead}</p>${note}<p class="mute" style="margin-top:0">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
+  return wrap('',`<div style="text-align:center"><div class="tick">✓</div><h2>${head}</h2><p class="mute" style="margin-bottom:6px">${lead}</p>${R.rep&&S.repeats.find(x=>x.id===R.rep)?`<div class="banner" role="status" style="text-align:left"><b>This invoice will repeat.</b> ${esc(repWords(S.repeats.find(x=>x.id===R.rep)))} TidyMyBiz makes the next one ready when you open the app. It never sends by itself.</div>`:''}${note}<p class="mute" style="margin-top:0">${money(calc(i.amt,i.mode).total)} due ${fmtDate(i.due)}. We will show it under "Waiting for payment" and tell you if it becomes overdue.</p>
 ${save?'':`<div class="stack" style="margin-top:8px"><button class="btn${fb?' alt':''}" data-a="again" data-id="${i.no}">${sent?'Send again':'Send the PDF'}</button></div><div style="text-align:left;margin-top:16px"><p class="mute" style="margin-bottom:6px">Message for ${n}:</p><textarea id="inv-msg" aria-label="Message for ${n}" readonly rows="8" style="font-size:15px">${esc(invMsg(i))}</textarea><div class="stack" style="margin-top:8px"><button class="btn alt" data-a="copymsg">Copy message</button></div></div>`}
 <div class="stack" style="margin-top:20px"><button class="btn${save?'':' alt'}" data-a="nav" data-v="today">Back to Today</button><button class="btn alt" data-a="new">Create another</button></div></div>`);}
 function vAgainModal(){const i=S.invoices.find(x=>x.no===M.again);if(!i){return''}const c=cust(i.cust),first=!i.sentOn;
@@ -1165,6 +1277,7 @@ ${linksCard()}
 <h3>Your team</h3>
 <button class="item" data-a="settype"><div class="row"><b>I have staff</b><span class="pill ${staff?'paid':'open'}">${staff?'On':'Off'}</span></div><div class="mute">Shows the Team tab: roster, timesheets and leave. Nothing is deleted when you turn it off.</div></button>
 <h3>Also in the app</h3>
+<button class="item" data-a="nav" data-v="repeats"><b>Repeat invoices</b></button>
 <button class="item" data-a="nav" data-v="stock"><b>Stock and suppliers</b></button>
 <button class="item" data-a="nav" data-v="lic"><b>Licences and certificates</b></button>
 ${S.sample?`<h3>Sample data</h3><div class="stack"><button class="btn alt" data-a="demo">Load sample data: just me</button><button class="btn alt" data-a="demostaff">Load sample data: business with staff</button></div>`:''}
@@ -1221,7 +1334,7 @@ function vResetModal(){const n=S?S.invoices.length+S.expenses.length+S.shifts.le
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Delete everything"><div class="sheet"><h2>Delete everything?</h2><p class="mute">This removes all ${n} records and photos from this phone: invoices, expenses, shifts, licences, stock and settings. It cannot be undone${S&&S.lastBackup?'. Your last backup was '+agoText(S.lastBackup)+'.':', and you have not saved a backup.'}</p>
 <div class="stack"><button class="btn" data-a="backup">Save a backup first</button><button class="btn warn" data-a="doreset">Delete everything</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
 function vRestoreModal(){const u=M.restore.sum,cur=S&&(S.invoices.length+S.expenses.length+S.staff.length+S.docs.length+S.items.length)>0;
-  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Restore backup"><div class="sheet"><h2>Restore this backup?</h2><p class="mute"><b>${esc(u.name)}</b>${u.created?'<br>Saved on '+fmtDate(u.created):''}<br>${pl(u.inv,'invoice')} · ${pl(u.exp,'expense')} · ${pl(u.staff,'person','people')} · ${pl(u.items,'stock item')} · ${pl(u.photos,'photo')}</p>
+  return`<div class="modal" role="dialog" aria-modal="true" aria-label="Restore backup"><div class="sheet"><h2>Restore this backup?</h2><p class="mute"><b>${esc(u.name)}</b>${u.created?'<br>Saved on '+fmtDate(u.created):''}<br>${pl(u.inv,'invoice')} · ${pl(u.exp,'expense')} · ${pl(u.staff,'person','people')} · ${pl(u.items,'stock item')} · ${pl(u.photos,'photo')}${u.rep?' · '+pl(u.rep,'repeat invoice'):''}</p>
 <p class="mute">${cur?'This replaces everything currently in the app. You can undo it for a few seconds afterwards, but it is safest to save a backup of your current records first.':'Your records will be brought back.'}</p>
 <div class="stack">${cur?'<button class="btn alt" data-a="backup">Save a backup of my current records first</button>':''}<button class="btn warn" data-a="dorestore">Replace with this backup</button><button class="btn alt" data-a="closem">Cancel</button></div></div></div>`;}
 function vExpModal(){const e=S.expenses.find(x=>x.id===M.exp);if(!e)return'';
@@ -1253,25 +1366,25 @@ function vDelItemModal(){const i=S.items.find(x=>x.id===M.delitem);if(!i)return'
 function remindMsg(i){const c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
   return `Hi ${c.name}, just a friendly reminder that invoice #${i.no} for ${money(t.total)} ${late.k==='over'?'was due on '+fmtDate(i.due):'is due on '+fmtDate(i.due)}. ${payMsgPart(i)}${linkPart(i)}Let me know if you have any questions. Thanks, ${S.profile.name}`}
 function copyText(t){return(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>true,()=>{try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return !!ok}catch(e){return false}})}
-function vModal(){if(!M)return'';if(M.again)return vAgainModal();if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
+function vModal(){if(!M)return'';if(M.stoprep)return vStopRepModal();if(M.again)return vAgainModal();if(M.unpaid)return vUnpaidModal();if(M.delinv)return vDelInvModal();if(M.cust)return vCustModal();if(M.reset)return vResetModal();if(M.restore)return vRestoreModal();if(M.supp)return vSuppModal();if(M.delitem)return vDelItemModal();if(M.lic)return vLicModal();if(M.leave)return vLeaveModal();if(M.share)return vShareModal();if(M.exp)return vExpModal();if(M.shift)return vShiftModal();if(M.person)return vPersonModal();if(M.copy)return vCopyModal();const i=S.invoices.find(x=>x.no===M.id),c=cust(i.cust),t=calc(i.amt,i.mode),late=status(i);
   const msg=remindMsg(i);
   return`<div class="modal" role="dialog" aria-modal="true" aria-label="Remind customer"><div class="sheet"><h2>Remind ${esc(c.name)}</h2><p class="mute">Copy this message and send it to ${esc(c.contact)} yourself, or send it with the invoice PDF attached.</p>
 <div class="doc" style="margin-bottom:14px;white-space:pre-wrap">${esc(msg)}</div><div class="stack"><button class="btn" data-a="doremind" data-id="${i.no}">${/@/.test(c.contact)?ic('mail',20):ic('chat',20)} Copy message</button><button class="btn alt" data-a="remindpdf" data-id="${i.no}">Send with the PDF attached</button><button class="btn alt" data-a="again" data-id="${i.no}">Customer can't find it? Send the invoice again</button><button class="btn alt" data-a="closem">Not now</button></div></div></div>`;}
 
 /* ---------- Render ---------- */
-const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,linkedit:()=>LK,invedit:()=>IE,custedit:()=>CU};
-const PARENT={wiz:'owed',exp:'money',shift:'team',tsedit:'sheets',leaveadd:'leave',licadd:'lic',wages:'sheets',itemadd:'stock',move:'stock',suppadd:'supp',people:'more',biz:'more',linkedit:'links',invedit:'owed',custedit:'cust'};
+const NEED={wiz:()=>D,exp:()=>E,shift:()=>SH,tsedit:()=>TS,leaveadd:()=>LV,licadd:()=>CD,wages:()=>WG,itemadd:()=>IT,move:()=>MV,suppadd:()=>SP,people:()=>PD,biz:()=>BZ,linkedit:()=>LK,invedit:()=>IE,custedit:()=>CU,repform:()=>RP&&RP.mode};
+const PARENT={wiz:'owed',exp:'money',shift:'team',tsedit:'sheets',leaveadd:'leave',licadd:'lic',wages:'sheets',itemadd:'stock',move:'stock',suppadd:'supp',people:'more',biz:'more',linkedit:'links',invedit:'owed',custedit:'cust',repform:'repeats'};
 let lastRendered='',lastSt='';
 function render(){
   if(!S&&!['welcome','setup'].includes(R.view))R={view:'welcome'};
   if(NEED[R.view]&&!NEED[R.view]())R={view:PARENT[R.view]};
-  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSettings,links:vLinks,linkedit:vLinkEdit,biz:vBiz,backup:vBackup,rem:vRem,invedit:vInvEdit,cust:vCust,custedit:vCustEdit}[v];
+  const v=R.view,V={welcome:vWelcome,setup:vSetup,today:vToday,owed:vOwed,inv:vInv,wiz:vWiz,sent:vSent,money:vMoney,exp:vExp,team:vTeam,shift:vShift,people:vPeople,sheets:vSheets,tsedit:vTsEdit,leave:vLeave,leaveadd:vLeaveAdd,lic:vLic,licadd:vLicAdd,wages:vWages,stock:vStock,order:vOrder,supp:vSupp,suppadd:vSuppAdd,itemadd:vItemAdd,item:vItem,move:vMove,more:vSettings,links:vLinks,linkedit:vLinkEdit,biz:vBiz,backup:vBackup,rem:vRem,invedit:vInvEdit,cust:vCust,custedit:vCustEdit,repeats:vRepeats,repform:vRepForm}[v];
   document.getElementById('app').innerHTML=V()+vModal();
   const key=JSON.stringify(R);if(key!==lastRendered)window.scrollTo(0,0);lastRendered=key;
   const sh=document.querySelector('.modal .sheet');if(sh){const f=sh.querySelector('button,a[href],input,textarea');if(f)f.focus({preventScroll:true})}
 }
 /* History: leaving a form drops it, so Back never returns to a form that was already saved */
-const FORMS=new Set(['exp','shift','tsedit','leaveadd','licadd','wages','itemadd','move','suppadd','linkedit','invedit','custedit','biz','wiz']);
+const FORMS=new Set(['exp','shift','tsedit','leaveadd','licadd','wages','itemadd','move','suppadd','linkedit','invedit','custedit','biz','wiz','repform']);
 let navStack=[],pendingR=null;
 function go(v,extra){
   if(v!=='sent')SM=null;const prev=R;R={view:v,...extra};const st=JSON.stringify(R);
@@ -1340,7 +1453,7 @@ const A={
   dorestore:async()=>{
     const b=M.restore.raw,before=snapS();
     try{for(const [k,v] of Object.entries(b.photos||{}))if(/^[\w.-]{1,60}$/.test(k)&&imgSrc(v))await DB.put(k,v)}catch(e){}
-    S=b.data;normalize();save();M=null;go('today');showUndo('Backup restored',before)},
+    S=b.data;normalize();runRepeats();save();M=null;go('today');showUndo('Backup restored',before)},
   remon:async()=>{
     if(!NATIVE||!LN())return toast('Reminders work in the phone app.');
     try{const r=await LN().requestPermissions();REMPERM=r.display}catch(e){REMPERM='denied'}
@@ -1355,7 +1468,7 @@ const A={
     if(!F.name.trim()){F.err='Please enter your business name.';return render()}
     const ae=abnCheck(F);if(ae){F.err=ae;return render()}
     S={profile:{type:F.type,name:F.name.trim(),abn:abnFmt(F.abn),pay:F.pay.trim(),gst:F.gst},nextNo:1001,created:today(),customers:[],invoices:[],expenses:[],staff:[],shifts:[],leave:[],docs:[],items:[],supps:[],moves:[]};normalize();save();go('today')},
-  new:()=>{D={step:1,cust:null,desc:'',amt:'',mode:'add',days:14,addNew:!S.customers.length};go('wiz')},
+  new:()=>{RP=blankRP();D={step:1,cust:null,desc:'',amt:'',mode:'add',days:14,addNew:!S.customers.length};go('wiz')},
   addc:()=>{D.addNew=true;render()},
   pickc:e=>{D.cust=e.id;delete D.buyer;D.step=2;D.err=null;render()},
   mode:e=>{D.mode=e.v;D.err=null;render()},
@@ -1370,7 +1483,7 @@ const A={
     if(!parseCents(D.amt))return D.err='Please enter an amount, like 250 or 250.50.',render();
     if(D.buyer===undefined)D.buyer=(cust(D.cust)||{}).abn||'';
     D.step=3;D.err=null;render()},
-  send:e=>{const i=draftInv();S.invoices.push(i);S.nextNo++;const cu=cust(i.cust);if(cu)cu.abn=i.buyer;save();SM=null;go('sent',{id:i.no,how:e.m});if(e.m==='email'||e.m==='text')sendPdf(i.no,e.m,'send')},
+  send:e=>{const i=draftInv();if(RP.on){RP.mode='new';RP.err=repCheck(RP);if(RP.err)return render()}S.invoices.push(i);S.nextNo++;const cu=cust(i.cust);if(cu)cu.abn=i.buyer;const rp=RP.on?repAdd(RP,i):null;save();SM=null;go('sent',{id:i.no,how:e.m,rep:rp?rp.id:''});if(e.m==='email'||e.m==='text')sendPdf(i.no,e.m,'send')},
   again:e=>{M={again:+e.id};render()},
   marksent:()=>{if(!SM||!SM.fb)return;const i=S.invoices.find(x=>x.no===SM.no);if(i)recordSend(i,SM.method,SM.kind,false)},
   doagain:e=>{M=null;render();sendPdf(+e.id,e.m,'send')},
@@ -1406,6 +1519,34 @@ const A={
   delcust:e=>{const before=snapS();S.customers=S.customers.filter(x=>x.id!==e.id);M=null;save();showUndo('Customer deleted',before);render()},
   remind:e=>{M={id:+e.id};render()},
   closem:()=>{M=null;render()},
+  rpon:()=>{RP.on=!RP.on;RP.err=null;render()},
+  rpfreq:e=>{RP.freq=e.v;RP.err=null;if(RP.firstAuto)RP.first=repFirst(RP.issued,RP.freq).date;render()},
+  rpstop:e=>{RP.stop=e.v;RP.err=null;render()},
+  rpmode:e=>{RP.gmode=e.v;render()},
+  mkrepeat:e=>{const i=S.invoices.find(x=>x.no===+e.id);if(!i||S.repeats.some(x=>x.createdFrom===i.no))return;RP=blankRP(i.issued);RP.on=true;RP.mode='new';RP.no=i.no;go('repform')},
+  repedit:e=>{const r=S.repeats.find(x=>x.id===e.id);RP={on:true,mode:'edit',id:r.id,freq:r.freq,firstAuto:false,issued:today(),first:r.next,orig:r.next,origFreq:r.freq,stop:r.end?'date':r.max?'count':'never',end:r.end,max:r.max?String(r.max):'',made:r.issuedCount,desc:r.desc,amt:(r.amt/100).toFixed(2),gmode:r.mode==='incl'?'incl':'add',err:null};go('repform')},
+  rpback:()=>go(RP.mode==='edit'?'repeats':'inv',RP.mode==='edit'?{}:{id:RP.no}),
+  rpsave:()=>{
+    if(RP.mode==='edit'){
+      const r=S.repeats.find(x=>x.id===RP.id),amt=parseCents(RP.amt);
+      if(!RP.desc.trim())return RP.err='Please say what the invoice is for.',render();
+      if(!amt)return RP.err='Please enter an amount, like 250 or 250.50.',render();
+      RP.err=repCheck(RP,RP.orig);if(RP.err)return render();
+      if(RP.stop==='count'&&parseInt(RP.max,10)<r.issuedCount)return RP.err='You have already made '+pl(r.issuedCount,'invoice')+'. Enter '+r.issuedCount+' or more, or choose another way to stop.',render();
+      const before=snapS();r.desc=RP.desc.trim().slice(0,500);r.amt=amt;r.mode=S.profile.gst?RP.gmode:'none';
+      if(RP.first!==RP.orig||RP.freq!==RP.origFreq){r.freq=RP.freq;r.anchor=RP.first;r.idx=0}
+      r.end=RP.stop==='date'?RP.end:'';r.max=RP.stop==='count'?parseInt(RP.max,10):0;r.next=repNext(r);
+      save();runRepeats();showUndo('Repeat invoice updated',before);go('repeats');return}
+    RP.err=repCheck(RP);if(RP.err)return render();
+    const i=S.invoices.find(x=>x.no===RP.no);if(S.repeats.some(x=>x.createdFrom===i.no))return RP.err='This invoice already repeats.',render();const before=snapS();repAdd(RP,i);save();showUndo('Repeat invoice set up',before);go('repeats')},
+  rppause:e=>{const r=S.repeats.find(x=>x.id===e.id),before=snapS();r.paused=true;save();showUndo('Repeat paused. Nothing is made until you resume.',before);render()},
+  rpresume:e=>{const r=S.repeats.find(x=>x.id===e.id),before=snapS(),t=today();r.paused=false;
+    if(r.next<t){const k=repDue(r,t);r.idx=k?(addPeriod(r.anchor,r.freq,k.k)===t?k.k:k.k+1):r.idx;r.next=repNext(r)}
+    runRepeats();save();showUndo('Repeat resumed. Next one '+repDate(r.next)+'.',before);render()},
+  rpskipnext:e=>{const r=S.repeats.find(x=>x.id===e.id),before=snapS(),d=repDate(r.next);r.idx++;r.next=repNext(r);save();showUndo('Skipped the one on '+d+'.',before);render()},
+  askstoprep:e=>{M={stoprep:e.id};render()},
+  dostoprep:e=>{const before=snapS();S.repeats=S.repeats.filter(x=>x.id!==e.id);M=null;save();showUndo('Repeat invoice stopped. Past invoices are kept.',before);render()},
+  rpskipinv:e=>{const no=+e.id,i=S.invoices.find(x=>x.no===no);if(!i||i.sentOn||!i.repeatId)return;const before=snapS();S.invoices=S.invoices.filter(x=>x!==i);if(S.nextNo===no+1)S.nextNo=no;save();showUndo('Skipped. Invoice #'+no+' was removed.',before);render()},
   doremind:async e=>{if(!M)return;M=null;const i=S.invoices.find(x=>x.no===+e.id),before=snapS(),nm=cust(i.cust).name,ok=await copyText(remindMsg(i));i.reminders.push(today());save();render();showUndo(ok?'Message copied. Paste it into a message to '+nm+'.':'Reminder noted. Copy the message and send it to '+nm+' yourself.',before)},
   mm:e=>{R.last=e.v==='1';render()},
   newexp:()=>{E={desc:'',amt:'',cat:'Other',when:'today',date:today(),gst:true};go('exp')},
@@ -1591,7 +1732,7 @@ const A={
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const d={...b.dataset};(A[d.a]||(()=>{}))(d)});
 document.addEventListener('input',ev=>{
-  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');const dr=({F,D,E,SH,PD,TS,LV,CD,WG,IT,MV,SP,BZ,IE,CU,LK})[o];dr[k]=ev.target.value;if(k==='abn')dr.abnOk=false;if(dr.err){dr.err=null;const er=document.querySelector('main .err');if(er)er.remove()}
+  const p=ev.target.dataset.b;if(!p)return;const[o,k]=p.split('.');const dr=({F,D,E,SH,PD,TS,LV,CD,WG,IT,MV,SP,BZ,IE,CU,LK,RP})[o];dr[k]=ev.target.value;if(o==='RP'&&k==='first')dr.firstAuto=false;if(k==='abn')dr.abnOk=false;if(dr.err){dr.err=null;const er=document.querySelector('main .err');if(er)er.remove()}
   if(ev.target.dataset.live==='ts'){const l=document.getElementById('tlive'),x=S.shifts.find(q=>q.id===TS.id);if(l&&x)l.innerHTML=tsPreview(x)}
   if(ev.target.dataset.live==='leave'){
     if(ev.target.id==='l-hours')LV.edited=true;
@@ -1600,6 +1741,7 @@ document.addEventListener('input',ev=>{
   if(ev.target.dataset.live==='shift'){const l=document.getElementById('slive');if(l)l.innerHTML=shiftPreview()}
   if(ev.target.dataset.live==='ie'){const i=S.invoices.find(x=>x.no===IE.no),b=i.biz||S.profile,t=calc(parseCents(IE.amt),b.gst?IE.mode:'none'),l=document.getElementById('ielive');l.innerHTML=parseCents(IE.amt)?`Customer pays <b>${money(t.total)}</b>${b.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}
   if(ev.target.dataset.live==='buyer'){const inv=draftInv(),t=calc(inv.amt,inv.mode),dp=document.getElementById('docp'),bw=document.getElementById('buyer-wrap');if(dp)dp.innerHTML=doc(inv);if(bw)bw.innerHTML=buyerNote(true,t.total,inv.buyer)}
+  if(ev.target.dataset.live==='rp'){const l=document.getElementById('rplive');if(l)l.innerHTML='<b>'+esc(repPreview(RP))+'</b>'}
   if(ev.target.dataset.live==='inv'){const t=calc(parseCents(D.amt),S.profile.gst?D.mode:'none'),l=document.getElementById('live');
     l.innerHTML=parseCents(D.amt)?`Customer pays <b>${money(t.total)}</b>${S.profile.gst?' (includes '+money(t.gst)+' '+REGION.taxName+')':''}`:''}
 });
@@ -1635,12 +1777,13 @@ document.addEventListener('change',async ev=>{
 });
 async function boot(){
   if(NATIVE){try{S=await Store.load()}catch(e){S=null}normalize();R={view:S?'today':'welcome'}}
+  runRepeats();
   try{history.replaceState(R,'')}catch(e){}
   lastSt=JSON.stringify(R);navStack=[lastSt];
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   if(S&&hasPhotoStore())DB.keys().then(keys=>{const used=new Set([...S.expenses.filter(e=>e.receipt).map(e=>e.id),...S.docs.filter(d=>d.photo).map(d=>'d'+d.id)]);keys.forEach(k=>{if(!used.has(k))DB.del(k).catch(()=>{})})}).catch(()=>{});
   if(NATIVE&&LN()){try{LN().addListener('localNotificationActionPerformed',ev=>{const r=ev&&ev.notification&&ev.notification.extra&&ev.notification.extra.route;if(r&&r.view&&S){M=null;go(r.view,r.id?{id:r.id}:{})}})}catch(e){}}
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)remSoon()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(runRepeats()&&!M&&!NEED[R.view])render();remSoon()}});
   remStatus().then(x=>{REMPERM=x});remSoon();
   render();
 }
