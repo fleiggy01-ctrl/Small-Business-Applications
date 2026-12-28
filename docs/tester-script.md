@@ -77,6 +77,7 @@ Start at the welcome screen on a fresh browser.
 | A12 | "**Northside Strata** needs a bill for **$1,250 plus GST** for strata repairs. Their ABN is **51 824 753 556**. Send it to them by email." | A tax invoice for a total of **$1,375.00** with the ABN under Bill to, and the share sheet opens with the PDF (on a computer, the PDF downloads and the email app opens). | 4 (plus typing the ABN) | 3 min |
 | A13 | "Northside says they cannot find that email. Get the bill to them again." | The invoice shows a "Sent again" line with today's date. | 4 | 1 min |
 | A14 | "You want a PDF copy of that bill for your own files. Save it." | The PDF opens, or the share sheet offers Save to Files or Drive. | 3 | 1 min |
+| A15 | "**Mia's Bakery** pays you **$320 plus GST** every month for cleaning. Set that up so the bill is ready each month, then pretend it is next month: change your phone date, or ask me to, and open the app. Skip this month's one, then stop the repeat." | A repeat invoice exists (monthly), a "ready to send" card shows on Today once the date arrives, nothing is sent until the tester taps Send, Skip this one removes it, and Stop repeating removes the repeat but keeps past invoices. | about 12 | 4 min |
 
 ## Track B: business with staff (about 22 minutes)
 
@@ -176,6 +177,7 @@ Also keep a running list of "things they expected that are not there". Rank them
 ## Known limits to tell testers if they ask
 
 - The app does not send, charge or pay anything. It makes the invoice PDF and the message and opens your share sheet (or, on a computer, downloads the PDF and opens your email app). You press send yourself. A share that finishes does not prove the customer got it, and on a computer the app does not count the invoice as sent until you tap "I sent it".
+- Repeat invoices are made ready when the app is opened. The app never sends them by itself, and if several dates were missed only the latest one is made.
 - Reminders (Settings > Reminders) only work in the phone app, not in a web browser. In the browser the screen shows what would be sent.
 - Records stay on the tester's own phone. Clearing the browser, or a week of not using it on some iPhones, can remove them.
 - Sample data is dated around today, so some dates will look the same as the day you test.
