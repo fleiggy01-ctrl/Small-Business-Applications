@@ -16,3 +16,9 @@ Tip: on the first screen, tap "Sample data: just me" or "Sample data: business w
 - [Tester script](docs/tester-script.md): how to run a 30-minute session with a small business owner, with tasks, success checks and what to watch for.
 - [Tester handout](docs/tester-handout.md): a one-page note to send to testers beforehand.
 - [Tester results template](docs/tester-results-template.csv): one row per tester per task.
+
+## Licence
+
+Copyright (c) 2026 fleiggy01-ctrl. All rights reserved. See [LICENSE](LICENSE).
+
+Replace the holder name with the owner's legal name or business name before the store release.
