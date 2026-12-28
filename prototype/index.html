@@ -34,7 +34,7 @@ p{margin:0 0 12px}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .pill{white-space:nowrap;display:inline-block;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}
 .rtag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:13px;font-weight:700;background:var(--g2);color:var(--g);white-space:nowrap}
-.pill.over{background:var(--red2);color:var(--red)}.pill.open{background:var(--amb2);color:var(--amb)}.pill.paid{background:var(--g2);color:var(--g)}
+.pill.over{background:var(--red2);color:var(--red)}.pill.open{background:var(--amb2);color:var(--amb)}.pill.paid{background:var(--g2);color:var(--g)}.pill.ready{background:var(--g2);color:var(--g)}
 .item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;min-height:64px}
 label{display:block;font-weight:700;margin:16px 0 6px}
 input,textarea{width:100%;font:inherit;padding:14px;border:2px solid var(--line);border-radius:12px;background:#fff;min-height:56px}
@@ -117,6 +117,7 @@ function calc(amountCents,mode){
 }
 function status(inv){
   if(inv.paidOn)return{k:'paid',label:'Paid'};
+  if(inv.repeatId&&!inv.sentOn)return{k:'ready',label:'Ready to send'};
   const late=daysBetween(inv.due,today());
   if(late>0)return{k:'over',label:late+(late===1?' day':' days')+' overdue',days:late};
   const left=-late;return{k:'open',label:left===0?'Due today':'Due in '+left+(left===1?' day':' days')};
@@ -491,7 +492,7 @@ function buildReminders(now){
   if(R_.lic)S.docs.forEach(d=>{if(!d.expiry)return;const who=licOwner(d);
     add('lic-w-'+d.id,atHour(addDays(d.expiry,-(d.remind||30)),H),'Licence or certificate expiring soon',d.title+' ('+who+') expires on '+fmtDate(d.expiry)+'.','A licence or certificate is expiring soon. Open TidyMyBiz to see which.',{view:'lic'});
     add('lic-x-'+d.id,atHour(d.expiry,H),'Expires today',d.title+' ('+who+') expires today.','A licence or certificate expires today.',{view:'lic'})});
-  if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn)return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
+  if(R_.inv)S.invoices.forEach(i=>{if(i.paidOn||(i.repeatId&&!i.sentOn))return;const c=cust(i.cust),nm=c?c.name:'a customer',amt=money(calc(i.amt,i.mode).total);
     // Prefer the requested check over an overdue alert for the same invoice and day.
     const nf=nudgeFrom(i),dayOne=addDays(i.due,1),daySeven=addDays(i.due,7);
     if(nf)add('inv-n-'+i.no,atHour(nf,H),'Has your invoice been paid?','Has '+nm+' paid invoice #'+i.no+' ('+amt+')?','Has an invoice been paid? Open TidyMyBiz to check.',{view:'inv',id:i.no});
@@ -608,7 +609,7 @@ function stats(ym){
 }
 function totals(){
   const inv=S.invoices,t=today(),ym=t.slice(0,7);
-  const unpaid=inv.filter(i=>!i.paidOn),over=unpaid.filter(i=>status(i).k==='over');
+  const unpaid=inv.filter(i=>!i.paidOn&&!(i.repeatId&&!i.sentOn)),over=unpaid.filter(i=>status(i).k==='over');
   const sum=a=>a.reduce((n,i)=>n+calc(i.amt,i.mode).total,0);
   const paidM=inv.filter(i=>i.paidOn&&i.paidOn.startsWith(ym));
   return{owed:sum(unpaid),nOwed:unpaid.length,over,overSum:sum(over),inM:sum(paidM),gstM:paidM.reduce((n,i)=>n+calc(i.amt,i.mode).gst,0)};
@@ -662,7 +663,7 @@ function row(i){const s=status(i);return`<button class="item" data-a="open" data
 function vOwed(){
   const inv=[...S.invoices].sort((a,b)=>b.no-a.no),by=k=>inv.filter(i=>status(i).k===k);
   const sec=(t,l)=>l.length?`<h3>${t}</h3>${l.map(row).join('')}`:'';
-  return wrap(`<header><h1>Get paid</h1><button class="btn small alt" data-a="nav" data-v="cust">Customers</button></header>`,`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button><button class="item" style="margin-top:12px" data-a="nav" data-v="repeats"><div class="row"><b>Repeat invoices</b><span class="mute">${S.repeats.length?S.repeats.length:'Set up'}</span></div><div class="mute">For jobs you bill every week or month</div></button>${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
+  return wrap(`<header><h1>Get paid</h1><button class="btn small alt" data-a="nav" data-v="cust">Customers</button></header>`,`<button class="btn" data-a="new">${ic('plus',20)} New invoice</button><button class="item" style="margin-top:12px" data-a="nav" data-v="repeats"><div class="row"><b>Repeat invoices</b><span class="mute">${S.repeats.length?S.repeats.length:'Set up'}</span></div><div class="mute">For jobs you bill every week or month</div></button>${sec('Ready to send',by('ready'))}${sec('Overdue',by('over'))}${sec('Waiting for payment',by('open'))}${sec('Paid',by('paid'))}${inv.length?'':'<p class="mute" style="margin-top:20px">No invoices yet. Tap the green button to send your first one.</p>'}`);
 }
 
 function validatePayLink(v){
@@ -895,10 +896,10 @@ ${payBlock(i,p)}</div>`;
 }
 function vInv(){
   const i=S.invoices.find(x=>x.no===R.id);if(!i)return vOwed();
-  const s=status(i),rp=i.repeatId?S.repeats.find(x=>x.id===i.repeatId):null,ready=i.repeatId&&!i.sentOn&&!i.paidOn;
+  const s=status(i),rp=i.repeatId?S.repeats.find(x=>x.id===i.repeatId):null,has=!!S.repeats.find(x=>x.createdFrom===i.no),ready=i.repeatId&&!i.sentOn&&!i.paidOn;
   return wrap(topbar('Invoice #'+i.no,'owed'),`<div class="row" style="margin-bottom:12px"><span class="pill ${s.k}">${s.label}</span>${i.reminders.length?`<span class="mute">Reminded ${reminded(i)}</span>`:''}</div>${i.repeatId?`<div class="banner" style="text-align:left"><span class="rtag">Repeat</span> ${ready?'TidyMyBiz made this one ready when you opened the app. It has not been sent.':'This invoice came from a repeat invoice.'}${i.skipped?' '+esc(skippedNote(i.skipped)):''} <button class="btn small alt" style="min-height:44px;margin-top:8px" data-a="nav" data-v="repeats">See repeat invoices</button></div>`:''}${doc(i)}${i.sent.length?`<div style="margin-top:14px"><h3 style="margin:0 0 6px">Sent again</h3>${i.sent.map((e,k)=>`<div class="row" style="justify-content:space-between;gap:8px;min-height:44px"><span>Sent again ${fmtDate(e.at)} ${sentHow(e.method)}</span><button class="btn small alt" style="width:auto;min-height:44px" data-a="rmsent" data-id="${i.no}" data-k="${k}" aria-label="Remove entry for ${fmtDate(e.at)}">Remove</button></div>`).join('')}</div>`:''}
 <div class="stack" style="margin-top:16px">${i.paidOn?`<p class="mute" style="margin:0">Paid on ${fmtDate(i.paidOn)}.</p><button class="btn alt" data-a="askunpaid" data-id="${i.no}">Mark as not paid</button>`:`<button class="btn" data-a="remind" data-id="${i.no}">Send a reminder</button><button class="btn alt" data-a="paid" data-id="${i.no}">Mark as paid</button>`}
-<button class="btn alt" data-a="again" data-id="${i.no}">${i.sentOn?'Send again':'Send the PDF'}</button><button class="btn alt" data-a="openpdf" data-id="${i.no}">Open or save PDF</button><button class="btn alt" data-a="editinv" data-id="${i.no}">Edit invoice</button>${rp?'':`<button class="btn alt" data-a="mkrepeat" data-id="${i.no}">Make this a repeat invoice</button>`}<button class="btn alt" data-a="askdelinv" data-id="${i.no}" style="border-color:var(--red);color:var(--red)">Delete invoice</button></div>`);
+<button class="btn alt" data-a="again" data-id="${i.no}">${i.sentOn?'Send again':'Send the PDF'}</button><button class="btn alt" data-a="openpdf" data-id="${i.no}">Open or save PDF</button><button class="btn alt" data-a="editinv" data-id="${i.no}">Edit invoice</button>${rp||has?'':`<button class="btn alt" data-a="mkrepeat" data-id="${i.no}">Make this a repeat invoice</button>`}<button class="btn alt" data-a="askdelinv" data-id="${i.no}" style="border-color:var(--red);color:var(--red)">Delete invoice</button></div>`);
 }
 function vInvEdit(){
   const i=S.invoices.find(x=>x.no===IE.no);if(!i)return vOwed();
@@ -1522,7 +1523,7 @@ const A={
   rpfreq:e=>{RP.freq=e.v;RP.err=null;if(RP.firstAuto)RP.first=repFirst(RP.issued,RP.freq).date;render()},
   rpstop:e=>{RP.stop=e.v;RP.err=null;render()},
   rpmode:e=>{RP.gmode=e.v;render()},
-  mkrepeat:e=>{const i=S.invoices.find(x=>x.no===+e.id);RP=blankRP(i.issued);RP.on=true;RP.mode='new';RP.no=i.no;go('repform')},
+  mkrepeat:e=>{const i=S.invoices.find(x=>x.no===+e.id);if(!i||S.repeats.some(x=>x.createdFrom===i.no))return;RP=blankRP(i.issued);RP.on=true;RP.mode='new';RP.no=i.no;go('repform')},
   repedit:e=>{const r=S.repeats.find(x=>x.id===e.id);RP={on:true,mode:'edit',id:r.id,freq:r.freq,firstAuto:false,issued:today(),first:r.next,orig:r.next,origFreq:r.freq,stop:r.end?'date':r.max?'count':'never',end:r.end,max:r.max?String(r.max):'',made:r.issuedCount,desc:r.desc,amt:(r.amt/100).toFixed(2),gmode:r.mode==='incl'?'incl':'add',err:null};go('repform')},
   rpback:()=>go(RP.mode==='edit'?'repeats':'inv',RP.mode==='edit'?{}:{id:RP.no}),
   rpsave:()=>{
@@ -1531,12 +1532,13 @@ const A={
       if(!RP.desc.trim())return RP.err='Please say what the invoice is for.',render();
       if(!amt)return RP.err='Please enter an amount, like 250 or 250.50.',render();
       RP.err=repCheck(RP,RP.orig);if(RP.err)return render();
+      if(RP.stop==='count'&&parseInt(RP.max,10)<r.issuedCount)return RP.err='You have already made '+pl(r.issuedCount,'invoice')+'. Enter '+r.issuedCount+' or more, or choose another way to stop.',render();
       const before=snapS();r.desc=RP.desc.trim().slice(0,500);r.amt=amt;r.mode=S.profile.gst?RP.gmode:'none';
       if(RP.first!==RP.orig||RP.freq!==RP.origFreq){r.freq=RP.freq;r.anchor=RP.first;r.idx=0}
       r.end=RP.stop==='date'?RP.end:'';r.max=RP.stop==='count'?parseInt(RP.max,10):0;r.next=repNext(r);
       save();runRepeats();showUndo('Repeat invoice updated',before);go('repeats');return}
     RP.err=repCheck(RP);if(RP.err)return render();
-    const i=S.invoices.find(x=>x.no===RP.no),before=snapS();repAdd(RP,i);save();showUndo('Repeat invoice set up',before);go('repeats')},
+    const i=S.invoices.find(x=>x.no===RP.no);if(S.repeats.some(x=>x.createdFrom===i.no))return RP.err='This invoice already repeats.',render();const before=snapS();repAdd(RP,i);save();showUndo('Repeat invoice set up',before);go('repeats')},
   rppause:e=>{const r=S.repeats.find(x=>x.id===e.id),before=snapS();r.paused=true;save();showUndo('Repeat paused. Nothing is made until you resume.',before);render()},
   rpresume:e=>{const r=S.repeats.find(x=>x.id===e.id),before=snapS(),t=today();r.paused=false;
     if(r.next<t){const k=repDue(r,t);r.idx=k?(addPeriod(r.anchor,r.freq,k.k)===t?k.k:k.k+1):r.idx;r.next=repNext(r)}
